@@ -1,7 +1,11 @@
 // Salve este arquivo como auth_retaguarda.js
 
 let terminalAtivo = { codigo: "CAIXA-01", serie: "1" };
-const API_URL = "http://localhost:8000/api/v1";
+const API_BASE = (window.location.protocol.startsWith("http") && window.location.origin !== "null")
+    ? window.location.origin
+    : "http://localhost:8000";
+const API_URL = `${API_BASE}/api/v1`;
+window.API_URL = API_URL;
 
 document.addEventListener("DOMContentLoaded", async () => {
     injetarTelaLogin();
@@ -45,7 +49,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <option value="Gerente" data-serie="1">Gerente</option>
         <option value="Admin" data-serie="1">Admin</option>`;
     }
-
+    /* O catch acima deve ficar conforme abaixo depois dos testes. 
+   } catch {
+        infoEl.innerText = "Servidor offline • Modo Contingência Local";
+        infoEl.style.color = "#fbbf24";
+        sel.innerHTML = `<option value="CAIXA-01" data-serie="1">Caixa 01 (Offline)</option>`;
+    }
+    */
     const inpUser = document.getElementById("login-usuario");
     const inpGrupo = document.getElementById("login-grupo");
     const inpSenha = document.getElementById("login-senha");
@@ -80,12 +90,26 @@ function injetarTelaLogin() {
             <button onclick="validarLoginOperador()" style="width:100%;padding:11px;background:#0284c7;color:#fff;border:none;border-radius:6px;font-weight:bold;font-size:14px;cursor:pointer;">
                 EFETUAR LOGIN (ENTER)
             </button>
+            <button type="button" onclick="abrirAjudaNoLogin()"
+                style="width:100%;margin-top:10px;padding:8px;background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;">
+                ❓ Manual e Atalhos do Sistema (Ajuda)
+            </button>
         </div>
     </div>`;
     document.body.insertAdjacentHTML("beforeend", htmlLogin);
 }
-
+function abrirAjudaNoLogin() {
+    if (!window.ajudaSistema || typeof window.ajudaSistema.abrir !== "function") {
+        alert("Módulo de Ajuda (ui/ajuda-sistema.js) não foi carregado. Verifique o console (F12).");
+        return;
+    }
+    window.ajudaSistema.abrir("atalhos");
+    // Garante que o modal de ajuda fique acima do overlay de login (z-index: 9999)
+    const modalAjuda = document.getElementById("modal-ajuda-sistema") || document.querySelector("[id*='ajuda']");
+    if (modalAjuda) modalAjuda.style.zIndex = "10050";
+}
 function injetarDrawerRetaguarda() {
+    if (document.getElementById("drawer-retaguarda")) return;
     const htmlDrawer = `
     <button id="btn-abrir-retaguarda" onclick="toggleDrawerRetaguarda()" style="display:none;position:fixed;bottom:14px;left:14px;z-index:9000;background:#0284c7;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:bold;font-size:12px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.4);">
         ☰ Menu Retaguarda
@@ -95,36 +119,26 @@ function injetarDrawerRetaguarda() {
             <strong style="color:#38bdf8;font-size:15px;">Menu Retaguarda</strong>
             <button onclick="toggleDrawerRetaguarda()" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;">✕</button>
         </div>
-        <div style="font-size:12px;line-height:2;">
-            <div style="color:#38bdf8;font-weight:bold;margin-top:6px;">📁 Cadastros</div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Clientes / Destinatários<br>• Cod. Fiscal Operação<br>• Formas de Pagto<br>• Cidades (IBGE)</div>
-            <div onclick="window.retProdutos.abrirLista()" style="cursor:pointer; text-decoration:underline;">
-            • Produtos &amp; Tributação
-            </div>
-            <div style="color:#38bdf8;font-weight:bold;margin-top:10px;">🔄 Movimentações</div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Cancelamento de NF-e/NFC-e<br>• Devolução Total da NFe<br></div>
-            <div onclick="window.retImportaNFe.abrir()" style="cursor:pointer; text-decoration:underline;">
-                • Importa NFe de Compra
-            </div>
-            <div style="color:#38bdf8;font-weight:bold;margin-top:10px;">📊 Relatórios</div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Movimento no Período<br>• Recebimento no Período</div>
-            <div style="color:#38bdf8;font-weight:bold;margin-top:10px;">⚙ Administração</div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Dados do Emitente<br></div>
-            <div onclick="window.retUsuarios.abrirLista()" style="cursor:pointer; text-decoration:underline;">
-                • Usuários
-            </div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Posição Caixa<br>• Numeração NF-e/NFC-e</div>            
-        </div>
+        <div id="drawer-menu-dinamico" style="font-size:12px;line-height:1.8;"></div>
     </div>`;
     document.body.insertAdjacentHTML("beforeend", htmlDrawer);
 }
 
+
 function toggleDrawerRetaguarda() {
-    const d = document.getElementById("drawer-retaguarda");
+    let d = document.getElementById("drawer-retaguarda");
+    if (!d) {
+        injetarDrawerRetaguarda();
+        d = document.getElementById("drawer-retaguarda");
+    }
     const estaOculto = d.style.display === "none";
     d.style.display = estaOculto ? "block" : "none";
     document.body.style.paddingLeft = estaOculto ? "268px" : "8px";
+    if (estaOculto && typeof window.renderizarMenuRetaguardaPorPerfil === "function") {
+        window.renderizarMenuRetaguardaPorPerfil(window.operadorAtivo);
+    }
 }
+
 
 async function validarLoginOperador() {
     const inpUser = document.getElementById("login-usuario");
@@ -166,13 +180,14 @@ async function validarLoginOperador() {
             codigo: selTerm.value || "CAIXA-01",
             serie: opt ? opt.getAttribute("data-serie") : "1"
         };
+        window.terminalAtivo = terminalAtivo;
 
         document.getElementById("overlay-login-cpa").style.display = "none";
 
         const ehGrupoCaixa = (operadorAtivo.grupo_geral || "").trim().toUpperCase() === "CAIXA";
         const contPdv = document.getElementById("container-pdv");
         const contRet = document.getElementById("container-retaguarda");
-        const drawer = document.getElementById("drawer-retaguarda");
+        const drawer = document.getElementById("drawer-retaguarda");        
         const btnRet = document.getElementById("btn-abrir-retaguarda");
 
         if (ehGrupoCaixa) {
@@ -194,11 +209,19 @@ async function validarLoginOperador() {
             if (contRet) contRet.classList.remove("hidden");
             if (drawer) drawer.style.display = "block";
             if (btnRet) btnRet.style.display = "none";
-            document.body.style.paddingLeft = "268px";
-
+                document.body.style.paddingLeft = "268px";
+            if (typeof window.renderizarMenuRetaguardaPorPerfil === "function") {
+                    window.renderizarMenuRetaguardaPorPerfil(operadorAtivo);
+                }
+            if ((operadorAtivo.grupo_geral || "").trim().toUpperCase() === "SUPORTE" && window.retImplantacao) {
+                window.retImplantacao.abrir();
+            }
+            
+            window.operadorAtivo = operadorAtivo;
+            const perfilExibicao = operadorAtivo.grupo_geral || operadorAtivo.grupo_informado || "SUPORTE";
             const elRetInfo = document.getElementById("retaguarda-operador-info");
             if (elRetInfo) {
-                elRetInfo.innerText = `Usuário: ${operadorAtivo.usua_nome} | Perfil: ${operadorAtivo.grupo_informado} | Terminal: ${terminalAtivo.codigo}`;
+                elRetInfo.innerText = `Usuário: ${operadorAtivo.usua_nome} | Perfil: ${perfilExibicao} | Terminal: ${terminalAtivo.codigo}`;
             }
         }
     } catch {

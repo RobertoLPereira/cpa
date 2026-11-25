@@ -19,10 +19,13 @@ async function request(endpoint, options = {}) {
 }
 
 export const pdvAPI = {
-  calcularCupom: (itensCarrinho) =>
+  calcularCupom: (itensCarrinho, naturezaCodigo) =>
     request("/caixa/calcular-cupom", {
       method: "POST",
-      body: JSON.stringify({ itens_carrinho: itensCarrinho })
+      body: JSON.stringify({
+        itens_carrinho: itensCarrinho,
+        natureza_codigo: naturezaCodigo
+      })
     }),
 
   finalizarVenda: (payload) =>

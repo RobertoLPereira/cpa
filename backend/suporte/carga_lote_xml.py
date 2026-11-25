@@ -17,7 +17,7 @@ MYSQL_CFG = {
     "charset": "utf8mb4"
 }
 
-SQLITE_PATH = r"D:\cpa\pdv_cpa.db"
+SQLITE_PATH = r"D:\cpa\pdvcpa.db"
 CNPJ_NOSSA_LOJA = "03540677000100"
 
 def get_text(element, path, default=None):

@@ -4,7 +4,8 @@
 import { estadoPDV, formatarMoeda, NOMES_FORMA_PGTO, getOperador, getTerminal } from "../state.js";
 import { pdvAPI } from "../api.js";
 import { focarEAN } from "./bobina.js";
-
+import { pedirDadoModal } from "./modal-universal.js";
+import {imprimirDanfeNfce} from "./danfe-nfce.js";
 let pagamentosLancados = [];
 let trocoAtual = 0.00;
 let onVendaConcluidaCallback = null;
@@ -65,8 +66,12 @@ function atualizarTelaPagamento() {
     inpVal.select();
   }
 }
+export function removerPagamento(idx) {
+  pagamentosLancados.splice(idx, 1);
+  atualizarTelaPagamento();
+}
 
-export function adicionarPagamento() {
+export async function adicionarPagamento() {
   const tpag = document.getElementById("select-forma-pgto").value;
   const valor = parseFloat(document.getElementById("input-valor-pgto").value.replace(/\./g, "").replace(",", "."));
   if (isNaN(valor) || valor <= 0) return alert("Informe um valor válido maior que zero!");
@@ -74,15 +79,38 @@ export function adicionarPagamento() {
   const totalPago = pagamentosLancados.reduce((acc, p) => acc + p.vpag, 0);
   const restante = Number((estadoPDV.totalLiquido - totalPago).toFixed(2));
   if (tpag !== "01" && valor > restante + 0.009) {
-    return alert("Para Cartão/PIX o valor não pode ser maior que o saldo restante!");
+    return alert("Para Cartão/PIX/Caderneta o valor não pode ser maior que o saldo restante!");
+  }
+
+  // Se escolheu 05 (Caderneta / Fiado) e o cliente ainda não foi identificado no [F4], exige identificação agora
+  if (tpag === "05" && !estadoPDV.cpfCnpjCliente) {
+    const doc = await pedirDadoModal({
+      titulo: "VENDA NA CADERNETA — IDENTIFICAR CLIENTE",
+      label: "CPF ou CNPJ do cliente da caderneta:",
+      tipo: "cpfcnpj",
+      dica: "Obrigatório para controle mensal da caderneta e emissão futura da NF-e."
+    });
+    if (!doc) return;
+    const docLimpo = doc.replace(/\D/g, "");
+    if (docLimpo.length !== 11 && docLimpo.length !== 14) {
+      return alert("Documento inválido! Informe 11 dígitos (CPF) ou 14 dígitos (CNPJ).");
+    }
+
+    const nome = await pedirDadoModal({
+      titulo: "NOME DO CLIENTE DA CADERNETA",
+      label: "Nome completo / Razão Social:",
+      valorInicial: estadoPDV.nomeCliente || "",
+      tipo: "texto"
+    });
+    if (!nome || !nome.trim()) return alert("O nome do cliente é obrigatório na caderneta!");
+
+    estadoPDV.cpfCnpjCliente = docLimpo;
+    estadoPDV.nomeCliente = nome.trim().toUpperCase();
+    const lblDoc = document.getElementById("lbl-doc-cliente");
+    if (lblDoc) lblDoc.innerText = `Documento: ${doc} - ${estadoPDV.nomeCliente}`;
   }
 
   pagamentosLancados.push({ tpag, vpag: Number(valor.toFixed(2)) });
-  atualizarTelaPagamento();
-}
-
-export function removerPagamento(idx) {
-  pagamentosLancados.splice(idx, 1);
   atualizarTelaPagamento();
 }
 
@@ -90,9 +118,11 @@ export async function confirmarEncerramentoVenda() {
   const totalPago = pagamentosLancados.reduce((acc, p) => acc + p.vpag, 0);
   if (totalPago + 0.009 < estadoPDV.totalLiquido) return alert("O valor pago ainda é menor que o total da venda!");
 
+  const ehCaderneta = pagamentosLancados.some(p => p.tpag === "05");
+
   const btnConfirmar = document.getElementById("btn-confirmar-pgto-final");
   btnConfirmar.disabled = true;
-  btnConfirmar.innerText = "TRANSMITINDO NFC-e...";
+  btnConfirmar.innerText = ehCaderneta ? "GRAVANDO CADERNETA..." : "TRANSMITINDO NFC-e...";
 
   const operador = getOperador();
   const terminal = getTerminal();
@@ -100,13 +130,22 @@ export async function confirmarEncerramentoVenda() {
     ? "55"
     : (operador?.modelonfe || "65");
 
+  // Regra Art. 5º LC 214/2025: Bonificação na NFC-e exige pelo menos 1 item vendido junto
+  const temBonificacao = estadoPDV.carrinho.some(i => i.eh_bonificacao);
+  const temItemPago = estadoPDV.carrinho.some(i => !i.eh_bonificacao);
+  if (temBonificacao && !temItemPago) {
+    return alert("Regra Fiscal (Art. 5º LC 214/2025): Uma bonificação no PDV só pode ser emitida acompanhada de pelo menos 1 item vendido na mesma nota!");
+  }
+
   const payload = {
     terminal_id: terminal.codigo,
     modelo: modeloNota,
     serie: terminal.serie,
+    natureza_codigo: estadoPDV.naturezaCodigo || "VENDA",
     cpf_cnpj_destinatario: estadoPDV.cpfCnpjCliente,
     nome_destinatario: estadoPDV.nomeCliente,
     desconto_total: estadoPDV.totalDesconto,
+    venda_caderneta: ehCaderneta,
     itens_carrinho: estadoPDV.carrinho,
     pagamentos: pagamentosLancados.map((p, idx) => ({
       tpag: p.tpag,
@@ -117,20 +156,49 @@ export async function confirmarEncerramentoVenda() {
 
   try {
     const resultado = await pdvAPI.finalizarVenda(payload);
-    if (resultado.xml) {
-      const blob = new Blob([resultado.xml], { type: "application/xml" });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = resultado.chave_acesso ? `NFe${resultado.chave_acesso}.xml` : `nota_${resultado.numero_nota}.xml`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-    }
 
-    const msgTroco = trocoAtual > 0 ? `\nTROCO: R$ ${formatarMoeda(trocoAtual)}` : "";
-    alert(`[Venda Finalizada!]\nTerminal: ${terminal.codigo}\nNota Nº: ${resultado.numero_nota}\nStatus SEFAZ: ${resultado.status_sefaz}${msgTroco}`);
+    if (ehCaderneta || resultado.status_sefaz === "CADERNETA") {
+      const bobina = document.getElementById("bobina-cupom");
+      if (bobina) {
+        bobina.innerText =
+          "================================================\n" +
+          "        COMPROVANTE DE VENDA - CADERNETA        \n" +
+          "          (SEM VALOR FISCAL - FAT. MENSAL)      \n" +
+          "================================================\n" +
+          `Registro Nº : ${String(resultado.numero_nota).padStart(6, "0")}\n` +
+          `Data/Hora   : ${new Date().toLocaleString("pt-BR")}\n` +
+          `Cliente     : ${estadoPDV.nomeCliente}\n` +
+          `CPF/CNPJ    : ${estadoPDV.cpfCnpjCliente}\n` +
+          `Valor Total : R$ ${formatarMoeda(estadoPDV.totalLiquido)}\n` +
+          "------------------------------------------------\n" +
+          "Assinatura: ____________________________________\n" +
+          "================================================\n";
+      }
+      alert(`[Venda na Caderneta Registrada!]\nRegistro Nº: ${resultado.numero_nota}\nCliente: ${estadoPDV.nomeCliente}\nTotal: R$ ${formatarMoeda(estadoPDV.totalLiquido)}\n\nEstoque baixado. Faturamento NF-e reservado para o fechamento mensal do contador.`);
+    } else {
+      if (resultado.xml) {
+        const blob = new Blob([resultado.xml], { type: "application/xml" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = resultado.chave_acesso ? `NFe${resultado.chave_acesso}.xml` : `nota_${resultado.numero_nota}.xml`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      }
+      if (resultado.nfe_id) {
+        try {
+          const det = await pdvAPI.obterDetalhesReimpressao(resultado.nfe_id);
+          imprimirDanfeNfce(det);
+        } catch (errImp) {
+          console.warn("Falha ao abrir impressão DANFE:", errImp);
+        }
+      }
+      const msgTroco = trocoAtual > 0 ? `\nTROCO: R$ ${formatarMoeda(trocoAtual)}` : "";
+      const msgMotivo = resultado.motivo ? `\nMotivo: ${resultado.motivo}` : "";
+      //alert(`[Venda Finalizada!]\nTerminal: ${terminal.codigo}\nNota Nº: ${resultado.numero_nota}\nStatus SEFAZ: ${resultado.status_sefaz}${msgMotivo}${msgTroco}`);
+    }
 
     fecharModalPagamento();
     if (onVendaConcluidaCallback) onVendaConcluidaCallback();
@@ -142,18 +210,27 @@ export async function confirmarEncerramentoVenda() {
   }
 }
 
+
 export function inicializarModalPagamento() {
   const inpVal = document.getElementById("input-valor-pgto");
   const selForma = document.getElementById("select-forma-pgto");
 
-  inpVal.addEventListener("keydown", (e) => {
+  // Garante que a opção 05 - Caderneta / Fiado exista no combo
+  if (selForma && !Array.from(selForma.options).some(o => o.value === "05")) {
+    const opt = document.createElement("option");
+    opt.value = "05";
+    opt.text = "05 - Caderneta / Fiado";
+    selForma.add(opt);
+  }
+
+  inpVal.addEventListener("keydown", async (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
       const totalPago = pagamentosLancados.reduce((acc, p) => acc + p.vpag, 0);
       if (totalPago + 0.009 >= estadoPDV.totalLiquido && pagamentosLancados.length > 0) {
         confirmarEncerramentoVenda();
       } else {
-        adicionarPagamento();
+        await adicionarPagamento();
       }
     } else if (e.key === "Escape") {
       e.preventDefault();

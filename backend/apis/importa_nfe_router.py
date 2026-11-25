@@ -2,11 +2,12 @@ import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 from typing import List
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy import text
 from sqlmodel import Session
 
 from backend.apis.mysql.orm.database_unificado import get_session
+from backend.apis.caixa_service import classificar_ncm_lc214
 
 NS = {'nfe': "http://" + "www.portalfiscal.inf.br" + "/nfe"}
 importa_nfe_router = APIRouter(prefix="/api/v1/retaguarda/importa-nfe", tags=["Retaguarda - Importação NF-e"])
@@ -44,7 +45,9 @@ def _salvar_produto(session: Session, dados_prod: dict, qtd_somar: float, agora:
                 UPDATE produto SET
                     xprod = :xprod, ncm = :ncm, cest = :cest, cfop_padrao = :cfop_venda,
                     ucom = :unidade, vuncom = :preco_venda, utrib = :unidade, vuntrib = :preco_venda,
-                    fator_conversao = :fator_conversao, estoque_atual = :estoque, atualizado_em = :agora
+                    fator_conversao = :fator_conversao, estoque_atual = :estoque,
+                    ibscbs_cst = :ibscbs_cst, ibscbs_cclasstrib = :ibscbs_cclasstrib,
+                    ibscbs_pred = :ibscbs_pred, atualizado_em = :agora
                 WHERE id = :id
             """),
             params={**dados_prod, "estoque": novo_estoque, "agora": agora, "id": prod_id}
@@ -59,7 +62,7 @@ def _salvar_produto(session: Session, dados_prod: dict, qtd_somar: float, agora:
                     fator_conversao, estoque_atual,
                     icms_orig, icms_cst, icms_picms,
                     pis_cst, pis_ppis, cofins_cst, cofins_pcofins,
-                    ibscbs_cst, ibscbs_cclasstrib, ibs_pibsuf, cbs_pcbs,
+                    ibscbs_cst, ibscbs_cclasstrib, ibscbs_pred, ibs_pibsuf, cbs_pcbs,
                     atualizado_em, ind_monofasico
                 ) VALUES (
                     :id, :cprod, :cean, :xprod, :ncm, :cest, :cbenef, :cfop_venda,
@@ -67,15 +70,13 @@ def _salvar_produto(session: Session, dados_prod: dict, qtd_somar: float, agora:
                     :fator_conversao, :estoque,
                     :icms_orig, :icms_cst, :icms_picms,
                     :pis_cst, :pis_ppis, :cofins_cst, :cofins_pcofins,
-                    :ibscbs_cst, :ibscbs_cclasstrib, :ibs_pibsuf, :cbs_pcbs,
+                    :ibscbs_cst, :ibscbs_cclasstrib, :ibscbs_pred, :ibs_pibsuf, :cbs_pcbs,
                     :agora, 0
                 )
             """),
             params={**dados_prod, "id": str(uuid.uuid4()), "estoque": qtd_somar, "agora": agora}
         )
         return "NOVO"
-
-
 def _processar_conteudo_xml(xml_bytes: bytes, session: Session, fator_margem: float) -> dict:
     root = ET.fromstring(xml_bytes)
     inf_nfe = root.find(".//nfe:infNFe", NS)
@@ -93,12 +94,10 @@ def _processar_conteudo_xml(xml_bytes: bytes, session: Session, fator_margem: fl
     vnf = float(_get_text(icms_tot, "nfe:vNF", "0"))
     cnpj_dest = _get_text(dest, "nfe:CNPJ") or _get_text(dest, "nfe:CPF")
 
-    # Valida se a nota pertence ao emitente (loja) cadastrado no banco
     loja = session.exec(text("SELECT id, cnpj FROM emitente LIMIT 1")).first()
     if loja and cnpj_dest != loja.cnpj:
         return {"status": "IGNORADO", "nnf": nnf, "fornecedor": fornecedor, "motivo": f"CNPJ Destinatário ({cnpj_dest}) difere da loja"}
 
-    # Trava contra reimportação
     ja_existe = session.exec(text("SELECT id FROM nfe WHERE chnfe = :ch"), params={"ch": chnfe}).first()
     if ja_existe:
         return {"status": "JA_IMPORTADA", "nnf": nnf, "fornecedor": fornecedor, "vnf": vnf, "motivo": "Nota já importada anteriormente"}
@@ -144,11 +143,21 @@ def _processar_conteudo_xml(xml_bytes: bytes, session: Session, fator_margem: fl
         cofins_cst = _get_text(cofins_node, "nfe:CST", "01")
         cofins_pcofins = float(_get_text(cofins_node, "nfe:pCOFINS", "0"))
 
+        # Classificação LC 214/2025 (Anexos I, VII, VIII, XV ou Regra Geral)
+        enq_ncm = classificar_ncm_lc214(session, ncm)
         ibscbs_node = imposto.find("nfe:IBSCBS", NS)
-        ibscbs_cst = _get_text(ibscbs_node, "nfe:CST", "000")
-        ibscbs_cclasstrib = _get_text(ibscbs_node, "nfe:cClassTrib", "000001")
-        ibs_pibsuf = float(_get_text(ibscbs_node, ".//nfe:pIBSUF", "0"))
-        cbs_pcbs = float(_get_text(ibscbs_node, ".//nfe:pCBS", "0"))
+
+        if ibscbs_node is not None and _get_text(ibscbs_node, "nfe:CST") not in (None, "000"):
+            ibscbs_cst = _get_text(ibscbs_node, "nfe:CST")
+            ibscbs_cclasstrib = _get_text(ibscbs_node, "nfe:cClassTrib", enq_ncm["cclasstrib"])
+            ibscbs_pred = float(_get_text(ibscbs_node, ".//nfe:pRedAliq", str(enq_ncm["pred"])))
+        else:
+            ibscbs_cst = enq_ncm["cst"]
+            ibscbs_cclasstrib = enq_ncm["cclasstrib"]
+            ibscbs_pred = float(enq_ncm["pred"])
+
+        ibs_pibsuf = float(_get_text(ibscbs_node, ".//nfe:pIBSUF", "0.1000")) or 0.1000
+        cbs_pcbs = float(_get_text(ibscbs_node, ".//nfe:pCBS", "0.9000")) or 0.9000
 
         cfop_venda = _definir_cfop_venda(cfop_compra, icms_cst)
         base_trib = {
@@ -157,6 +166,7 @@ def _processar_conteudo_xml(xml_bytes: bytes, session: Session, fator_margem: fl
             "pis_cst": pis_cst, "pis_ppis": pis_ppis,
             "cofins_cst": cofins_cst, "cofins_pcofins": cofins_pcofins,
             "ibscbs_cst": ibscbs_cst, "ibscbs_cclasstrib": ibscbs_cclasstrib,
+            "ibscbs_pred": ibscbs_pred,
             "ibs_pibsuf": ibs_pibsuf, "cbs_pcbs": cbs_pcbs
         }
 
@@ -252,4 +262,3 @@ async def importar_xmls_compra(
             resultados.append({"arquivo": arq.filename, "status": "ERRO", "motivo": str(e)})
 
     return {"resumo": resumo, "resultados": resultados}
-

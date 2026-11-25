@@ -1,0 +1,82 @@
+Vamos implementar as regras do menu abrir caixa: RN_AbrirCaixa
+ - Na abertura é o momento em que o usuário informa os valores que está sob seu domínio para trabalhar o dia com trocos. 
+ Então devemos guardar os dados em uma tabela. Pois após as vendas vamos ter o fechamento e este por sua vez, deve ser 
+ às segas. O usuário informará os valores que possui no caixa em dinheiro, vendas no fiado(caderneta do mercadinho),
+ valores recebidos na maquininha,cheques,pix,etc. Dentro do [F7]Menu temos o [F5]Abrir caixa. E após confirmar o abrir 
+ o [F5] deve assumir o título [F5]Fechar Caixa. Pois a rotina deverá se encarregar de saber que o caixa já está aberto no dia.
+ Acredito que este seja o momento de eliminarmos o mock de números de caixa que colocamos na tela login.
+ Table: caixa
+Columns:
+id int AI PK 
+pdv_id int 
+numero_caixa int 
+usuario_id int 
+data_abertura datetime 
+data_fechamento datetime 
+valor_abertura decimal(10,2) 
+valor_fechamento decimal(10,2) 
+valor_sangria decimal(10,2) 
+valor_suprimento decimal(10,2) 
+diferenca decimal(10,2) 
+status varchar(20) 
+observacao varchar(255)
+Arquivos envolvidos:
+ - Banckend:
+    - backend.models.model_unificado.py
+    - backend.apis.usuario_route.py
+    - backend.apis.caixa_routes.py
+ - Frontend:
+    - auth_retaguarda.js
+    - js/operacoes/gaveta.js
+    - js/main.js
+    - js/usuarios.js
+    - js/operacoes/vendas.js
+    - js/retaguarda/posicao-caixa.js
+
+RNControleAdministrativo
+Arquivos envolvidos:
+    - backend:
+         - backend.apis.caixa_routes.py
+    - Frontend
+        - js/retaguarda/crud-caixa.js
+
+RNVendaNoFiado:
+ Objetivo: Iniciar uma venda para clientes da antiga caderneta. Como o cliente só pagará no final do mês
+ essas vendas não devem gerar a NFe para SEFAZ de imediato, ficando a cargo do contador após receber as 
+ informações á formatadas para emissão da nota e o recolhimento dos impostos. Tudo deve funcionar pelo PDV 
+ como se fosse uma venda normal.
+    - Backend:
+        - caixa_routes.py
+    - Frontend:
+        - js/ui/modal-pagamento.js
+        - js/api.js
+        - js/state.js
+        - js/retaguarda/caderneta-contador.js
+        - js/main.js
+        - js/auth_retaguarda.js
+        - sw.js
+
+Relatório Post-Mortem: Assinatura XML-DSig SEFAZ (cStat 297)
+
+
+1. Linha do Tempo das Tentativas e Causas dos Erros
+
+
+Fase / Abordagem	O que foi implementado	Erro Retornado	Causa Raiz Real (Por que falhou)
+1. PyNFe (AssinaturaA1)	Uso da classe nativa AssinaturaA1 do PyNFe.	SHA1-based algorithms are not supported in the default configuration	O PyNFe usa o signxml por baixo dos panos. No ambiente .venv está instalado o signxml 4.x, que bloqueia SHA-1 e RSA-SHA1 por padrão no construtor XMLSigner().
+2. Monkey-patch no signxml 4.x	Tentativa de liberar SHA-1 via SignatureConfiguration no XMLSigner / signer.sign().	TypeError: XMLSigner.sign() got an unexpected keyword argument 'signature_config'	No signxml 4.x, signature_config é aceito em XMLVerifier.verify(), mas não em XMLSigner.sign(). Além disso, o XMLSigner valida algoritmos no __init__.
+3. String C14N manual + lxml	Montagem de <SignedInfo> como string expandida (></Transform>) e conversão via etree.fromstring().	Rejeição SEFAZ: Assinatura difere do calculado	Ao fazer etree.fromstring() e depois etree.tostring(nfe_limpa), o lxml recolapsava as tags vazias (<Transform .../>) e alterava a declaração de xmlns, fazendo os bytes assinados diferirem dos bytes canonicalizados pela SEFAZ.
+4. lxml + cryptography puro (method="c14n")	Cálculo de DigestValue e SignatureValue usando etree.tostring(..., method="c14n").	Rejeição SEFAZ: Assinatura difere do calculado	Dois motivos combinados:
+1. Ordem de manipulação do XML: No pdv_emissor.py, o <infNFeSupl> (qrCode sem CDATA) ou re-parse do XML alterava atributos.
+2. Escopo de Namespace no libxml2: Quando etree.tostring(tag_si, method="c14n") é chamado em um subelemento (tag_si) cujo xmlns foi declarado no pai (tag_sig), o libxml2 serializa diferente do servidor Java/.NET da SEFAZ-RS dentro de <enviNFe>.
+5. Filtro de URLs do Chat (Ruído Externo)	Copiar/colar trechos de código com URLs literais (http://w3.org...).	AttributeError: 'NoneType' / Expected to find XML element DigestMethod	O sanitizador da interface do chat cortava os caminhos das URLs (http://w3.org sem /2000/09/xmldsig#), quebrando namespaces silenciosamente até passarmos a usar concatenação de strings.
+
+
+2. Os 3 Motivos que Nos Colocaram em Loop
+
+1. Testar direto na SEFAZ-RS sem um Validador Criptográfico Local Independendente:
+	• A SEFAZ retorna apenas o código genérico 297: Assinatura difere do calculado — ela não diz se o erro está no DigestValue (hash de <infNFe>) ou no SignatureValue (hash de <SignedInfo>).
+2. Assumir que lxml (method="c14n") sobre um nó filho (tag_si) é idêntico ao C14N 1.0 da W3C usado pela SEFAZ:
+	• Na especificação XML-DSig W3C, a canonicalização de <SignedInfo> considera o documento inteiro e os namespaces herdados, enquanto etree.tostring(subelemento, method="c14n") no lxml isola o subelemento.
+3. Misturar tentativas de signxml com lxml puro no mesmo arquivo:
+	• Alternar entre signxml (que exige contornar a trava de SHA-1) e lxml puro (que exige cuidado cirúrgico com namespaces) gerou regressões repetidas.

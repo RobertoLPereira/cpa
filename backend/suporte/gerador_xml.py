@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from backend.suporte.xml_helpers import NS_NFE, add_el, fmt_2, gerar_chave_acesso, montar_cabecalho
 from backend.suporte.xml_itens import montar_itens
 
+
 def montar_rodape(nfe_root, inf_nfe, nfe, dups, pags):
     # Grupo <total>
     total = ET.SubElement(inf_nfe, "total")
@@ -18,87 +19,87 @@ def montar_rodape(nfe_root, inf_nfe, nfe, dups, pags):
         ("vPIS", 'vpis'), ("vCOFINS", 'vcofins'), ("vOutro", 'voutro'), ("vNF", 'vnf')
     ]
     for tag, col in campos_tot:
-        add_el(icms_tot, tag, fmt_2(nfe[col]))
+        add_el(icms_tot, tag, fmt_2(nfe.get(col) or 0))
 
-    if nfe['vbcibscbs'] and float(nfe['vbcibscbs']) > 0:
+    if nfe.get('vbcibscbs') and float(nfe.get('vbcibscbs')) > 0:
         ibscbs_tot = ET.SubElement(total, "IBSCBSTot")
-        add_el(ibscbs_tot, "vBCIBSCBS", fmt_2(nfe['vbcibscbs']))
+        add_el(ibscbs_tot, "vBCIBSCBS", fmt_2(nfe.get('vbcibscbs') or 0))
         gibs = ET.SubElement(ibscbs_tot, "gIBS")
         gibsuf = ET.SubElement(gibs, "gIBSUF")
         add_el(gibsuf, "vDif", "0.00")
         add_el(gibsuf, "vDevTrib", "0.00")
-        add_el(gibsuf, "vIBSUF", fmt_2(nfe['vibsuf']))
+        add_el(gibsuf, "vIBSUF", fmt_2(nfe.get('vibsuf') or 0))
         gibsmun = ET.SubElement(gibs, "gIBSMun")
         add_el(gibsmun, "vDif", "0.00")
         add_el(gibsmun, "vDevTrib", "0.00")
-        add_el(gibsmun, "vIBSMun", fmt_2(nfe['vibsmun']))
-        add_el(gibs, "vIBS", fmt_2(nfe['vibs']))
+        add_el(gibsmun, "vIBSMun", fmt_2(nfe.get('vibsmun') or 0))
+        add_el(gibs, "vIBS", fmt_2(nfe.get('vibs') or 0))
         add_el(gibs, "vCredPres", "0.00")
         add_el(gibs, "vCredPresCondSus", "0.00")
         
         gcbs = ET.SubElement(ibscbs_tot, "gCBS")
         add_el(gcbs, "vDif", "0.00")
         add_el(gcbs, "vDevTrib", "0.00")
-        add_el(gcbs, "vCBS", fmt_2(nfe['vcbs']))
+        add_el(gcbs, "vCBS", fmt_2(nfe.get('vcbs') or 0))
         add_el(gcbs, "vCredPres", "0.00")
         add_el(gcbs, "vCredPresCondSus", "0.00")
-        add_el(total, "vNFTot", fmt_2(nfe['vnf']))
+        add_el(total, "vNFTot", fmt_2(nfe.get('vnf') or 0))
 
     # Grupo <transp>
     transp = ET.SubElement(inf_nfe, "transp")
-    add_el(transp, "modFrete", nfe['modfrete'] or "9")
-    if nfe['modelo'] == '55' and nfe['transp_xnome']:
+    add_el(transp, "modFrete", nfe.get('modfrete') or "9")
+    if nfe.get('modelo') == '55' and nfe.get('transp_xnome'):
         transporta = ET.SubElement(transp, "transporta")
-        add_el(transporta, "CNPJ", nfe['transp_cnpj'])
-        add_el(transporta, "xNome", nfe['transp_xnome'])
-        add_el(transporta, "IE", nfe['transp_ie'])
-        add_el(transporta, "xEnder", nfe['transp_xender'])
-        add_el(transporta, "xMun", nfe['transp_xmun'])
-        add_el(transporta, "UF", nfe['transp_uf'])
+        add_el(transporta, "CNPJ", nfe.get('transp_cnpj'))
+        add_el(transporta, "xNome", nfe.get('transp_xnome'))
+        add_el(transporta, "IE", nfe.get('transp_ie'))
+        add_el(transporta, "xEnder", nfe.get('transp_xender'))
+        add_el(transporta, "xMun", nfe.get('transp_xmun'))
+        add_el(transporta, "UF", nfe.get('transp_uf'))
 
     # Grupo <cobr> (Mod 55)
-    if nfe['modelo'] == '55' and dups:
+    if nfe.get('modelo') == '55' and dups:
         cobr = ET.SubElement(inf_nfe, "cobr")
         fat = ET.SubElement(cobr, "fat")
-        add_el(fat, "nFat", dups[0]['nfat'] or str(nfe['nnf']))
-        add_el(fat, "vOrig", fmt_2(nfe['vnf']))
+        add_el(fat, "nFat", dups[0].get('nfat') or str(nfe.get('nnf')))
+        add_el(fat, "vOrig", fmt_2(nfe.get('vnf') or 0))
         add_el(fat, "vDesc", "0.00")
-        add_el(fat, "vLiq", fmt_2(nfe['vnf']))
+        add_el(fat, "vLiq", fmt_2(nfe.get('vnf') or 0))
         for d in dups:
             dup = ET.SubElement(cobr, "dup")
-            add_el(dup, "nDup", d['ndup'])
-            add_el(dup, "dVenc", d['dvenc'])
-            add_el(dup, "vDup", fmt_2(d['vdup']))
+            add_el(dup, "nDup", d.get('ndup'))
+            add_el(dup, "dVenc", d.get('dvenc'))
+            add_el(dup, "vDup", fmt_2(d.get('vdup') or 0))
 
     # Grupo <pag>
     pag = ET.SubElement(inf_nfe, "pag")
     for p in pags:
         det_pag = ET.SubElement(pag, "detPag")
-        add_el(det_pag, "indPag", p['indpag'] or "0")
-        add_el(det_pag, "tPag", p['tpag'])
-        add_el(det_pag, "vPag", fmt_2(p['vpag']))
-        if p['tpag'] in ('03', '04', '17') and p['tpintegra']:
+        add_el(det_pag, "indPag", p.get('indpag') or "0")
+        add_el(det_pag, "tPag", p.get('tpag'))
+        add_el(det_pag, "vPag", fmt_2(p.get('vpag') or 0))
+        if p.get('tpag') in ('03', '04', '17') and p.get('tpintegra'):
             card = ET.SubElement(det_pag, "card")
-            add_el(card, "tpIntegra", p['tpintegra'])
-            if p['cnpj_credenciadora']:
-                add_el(card, "CNPJ", p['cnpj_credenciadora'])
-            if p['tband']:
-                add_el(card, "tBand", p['tband'])
-            if p['caut']:
-                add_el(card, "cAut", p['caut'])
+            add_el(card, "tpIntegra", p.get('tpintegra'))
+            if p.get('cnpj_credenciadora'):
+                add_el(card, "CNPJ", p.get('cnpj_credenciadora'))
+            if p.get('tband'):
+                add_el(card, "tBand", p.get('tband'))
+            if p.get('caut'):
+                add_el(card, "cAut", p.get('caut'))
     
-    if pags and pags[0]['vtroco'] and float(pags[0]['vtroco']) > 0:
-        add_el(pag, "vTroco", fmt_2(pags[0]['vtroco']))
+    if pags and pags[0].get('vtroco') and float(pags[0].get('vtroco')) > 0:
+        add_el(pag, "vTroco", fmt_2(pags[0].get('vtroco')))
 
     # Grupo <infAdic> e <infNFeSupl>
-    if nfe['infcpl']:
+    if nfe.get('infcpl'):
         inf_adic = ET.SubElement(inf_nfe, "infAdic")
-        add_el(inf_adic, "infCpl", nfe['infcpl'])
+        add_el(inf_adic, "infCpl", nfe.get('infcpl'))
 
-    if nfe['modelo'] == '65' and nfe['qrcode']:
-        supl = ET.SubElement(nfe_root, "infNFeSupl")
-        add_el(supl, "qrCode", nfe['qrcode'])
-        add_el(supl, "urlChave", nfe['urlchave'])
+    if nfe.get('modelo') == '65' and nfe.get('qrcode'):
+        supl = ET.SubElement(nfe_root, f"{{{NS_NFE}}}infNFeSupl")
+        add_el(supl, "qrCode", nfe.get('qrcode'))
+        add_el(supl, "urlChave", nfe.get('urlchave'))
 
 def _row_to_dict(row):
     """Converte o retorno da query SQLAlchemy em dicionário compatível com os helpers."""
@@ -135,9 +136,9 @@ def gerar_xml_nfe(nfe_id: str, session: Session, salvar_arquivo: bool = False) -
 
     ET.register_namespace('', NS_NFE)
     nfe_root = ET.Element(f"{{{NS_NFE}}}NFe")
-    inf_nfe = ET.SubElement(nfe_root, "infNFe", {
-        "Id": f"NFe{chnfe}",
-        "versao": nfe['versao'] or "4.00"
+    inf_nfe = ET.SubElement(nfe_root, f"{{{NS_NFE}}}infNFe", {
+        "versao": nfe['versao'] or "4.00",
+        "Id": f"NFe{chnfe}"
     })
 
     montar_cabecalho(inf_nfe, nfe, emit, dest, cdv)

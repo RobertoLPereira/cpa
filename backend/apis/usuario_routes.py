@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlmodel import Session, select
 from backend.apis.mysql.orm.database_unificado import get_session
-from backend.models.model_unificado import Emitente, LoginInput, NfeNumeracao, Produto, Usuario
+from backend.models.model_unificado import Caixa, Emitente, LoginInput, NfeNumeracao, Produto, Usuario
 from backend.apis.mysql.orm.config import settings
 
 usuario_router = APIRouter(prefix="/api/v1/auth", tags=["Autenticação"])
@@ -117,22 +117,52 @@ def autenticar_operador(dados: LoginInput, session: Session = Depends(get_sessio
 
 @usuario_router.get("/config-login")
 def obter_config_login(session: Session = Depends(get_session)):
-    """Retorna a loja na tabela emitente (se inicializada) e os terminais do .env."""
-    emit = session.exec(select(Emitente)).first()
-    total_cx = settings.TOTAL_CAIXAS_LOJA or 5
+    emitente = session.exec(select(Emitente)).first()
+    turnos_abertos = {
+        c.numero_caixa
+        for c in session.exec(select(Caixa).where(Caixa.status == "ABERTO")).all()
+    }
 
-    terminais = [
-        {"codigo": f"CAIXA-{str(i).zfill(2)}", "serie": str(i), "label": f"Caixa {str(i).zfill(2)} (PDV)"}
-        for i in range(1, total_cx + 1)
-    ]
-    terminais.append({"codigo": "RETAGUARDA", "serie": "100", "label": "Terminal Retaguarda / Gerência"})
+    terminais = []
+    if emitente:
+        series_cadastradas = session.exec(
+            select(NfeNumeracao)
+            .where(NfeNumeracao.emitente_id == emitente.id)
+            .order_by(NfeNumeracao.terminal_id, NfeNumeracao.modelo, NfeNumeracao.serie)
+        ).all()
+
+        # Prioriza NFC-e (65) por terminal, trazendo TODOS (abertos e fechados)
+        vistos = set()
+        for reg in sorted(series_cadastradas, key=lambda x: (x.terminal_id, 0 if x.modelo == "65" else 1)):
+            cod_term = reg.terminal_id.strip().upper()
+            if cod_term in vistos or cod_term == "RETAGUARDA":
+                continue
+            vistos.add(cod_term)
+
+            digitos = "".join(filter(str.isdigit, cod_term))
+            num_cx = int(digitos) if digitos else 0
+            aberto = num_cx in turnos_abertos
+            serie_cx = str(reg.serie)
+            amb_txt = "PROD" if reg.tpamb == "1" else "HOMOLOG"
+
+            terminais.append({
+                "codigo": cod_term,
+                "numero_caixa": num_cx,
+                "serie": serie_cx,
+                "aberto": aberto,
+                "label": f"{cod_term} ({'ABERTO' if aberto else 'Fechado'} • Série {serie_cx} • {amb_txt})"
+            })
+
+    # Garante sempre a opção RETAGUARDA / Administração
+    terminais.append({
+        "codigo": "RETAGUARDA",
+        "numero_caixa": 0,
+        "serie": "1",
+        "aberto": False,
+        "label": "Retaguarda / Administração"
+    })
 
     return {
-        "inicializado": emit is not None,
-        "emitente": {
-            "id": emit.id,
-            "cnpj": emit.cnpj,
-            "razao": emit.xnome
-        } if emit else None,
+        "emitente": {"razao": emitente.xnome, "cnpj": emitente.cnpj} if emitente else None,
         "terminais": terminais
     }

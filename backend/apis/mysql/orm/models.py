@@ -120,20 +120,6 @@ class CaixaMovimento(SQLModel, table=False):
 
     caixa: Caixa = Relationship(back_populates="movimentacoes")
 
-class OaasControleSync(SQLModel, table=False):
-    __tablename__: str = "oaas_controle_sync"
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    tabela_afetada: str = Field(max_length=50, nullable=False, description="'produtos' ou 'venda'")
-    registro_id: str = Field(max_length=50, nullable=False, description="ID do produto ou da venda")
-    status: str = Field(default="P", max_length=1, index=True, description="'P'endente, 'S'incronizado")
-    data_modificacao: datetime = Field(
-        sa_column=Column(
-            DateTime, 
-            server_default=text("CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"), 
-            nullable=False
-        )
-    )
 # Certifique-se de que este bloco exato está colado no final do seu models.py
 class AuditoriaProdutosFalhas(SQLModel, table=False):
     __tablename__: str = "auditoria_produtos_falhas"

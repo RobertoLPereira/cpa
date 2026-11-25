@@ -1,8 +1,7 @@
 import httpx
 from sqlmodel import Session, select
-from backend.apis.mysql.orm.database import engine
-from backend.apis.mysql.orm.models import OaasControleSync, Produtos, Venda
-
+from backend.models.model_unificado import OaasControleSync, Produtos, Venda
+from backend.models.model_unificado import engine_mysql
 MATRIZ_API_URL = "https://matriz-sistema.com.br"
 
 def processar_fila_sincronizacao_background() -> None:
@@ -10,7 +9,7 @@ def processar_fila_sincronizacao_background() -> None:
     Robô Python executado de forma assíncrona. Varre a tabela 'oaas_controle_sync'
     em busca de modificações pendentes ('P') e despacha para o servidor central.
     """
-    with Session(engine) as session:
+    with Session(engine_mysql) as session:
         # 1. Coleta os registros pendentes de sincronização
         pendencias = session.exec(
             select(OaasControleSync).where(OaasControleSync.status == "P").limit(50)

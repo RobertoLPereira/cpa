@@ -69,7 +69,7 @@ def salvar_ou_atualizar_produto(cursor, dados_prod, qtd_somar_estoque, agora):
             agora
         ))
         print(f"[NOVO] {dados_prod['xprod'][:32]} | EAN: {dados_prod['cean']} | Preco: R$ {dados_prod['preco_venda']:.2f}")
-def importar_xml_compra_e_estoque(caminho_xml, db_path='pdv_cpa.db', margem_lucro=1.40):
+def importar_xml_compra_e_estoque(caminho_xml, db_path='pdvcpa.db', margem_lucro=1.40):
     tree = ET.parse(caminho_xml)
     root = tree.getroot()
     inf_nfe = root.find('.//nfe:infNFe', NS)
@@ -253,4 +253,4 @@ def importar_xml_compra_e_estoque(caminho_xml, db_path='pdv_cpa.db', margem_lucr
 
 if __name__ == "__main__":
     arquivo = r'C:\Users\teste\Downloads\CPA_RADAR_03540677000100_PRODUCAO\03540677000100\2026\09\35260910285622000329550030000666601408603398.xml'
-    importar_xml_compra_e_estoque(arquivo, db_path='pdv_cpa.db', margem_lucro=1.40)
+    importar_xml_compra_e_estoque(arquivo, db_path='pdvcpa.db', margem_lucro=1.40)

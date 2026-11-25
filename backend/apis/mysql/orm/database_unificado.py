@@ -1,10 +1,16 @@
-import os
 from pathlib import Path
 import sys
 import pymysql
 from sqlalchemy import event
 from sqlalchemy.engine import make_url
 from sqlmodel import SQLModel, Session, create_engine
+
+from backend.models.fiscal_ncm_models import NcmConhecimentoFiscal
+from backend.models.HistoricoCompraMalha import HistoricoCompraMalha
+from backend.models.model_unificado import ClassificacaoTributariaSvrs
+from backend.service.natureza_fiscal_service import seed_naturezas_operacao
+from backend.service.service_usuario import seed_usuario_suporte
+from backend.service.seed_inicial_service import executar_todos_seeds_iniciais
 from .config import settings
 
 # 1. Caminho absoluto do SQLite: ao lado do .exe em produção ou na raiz D:\cpa em desenvolvimento
@@ -13,7 +19,13 @@ if getattr(sys, "frozen", False):
 else:
     BASE_DIR = Path(__file__).resolve().parents[4]  # orm -> mysql -> apis -> backend -> raiz (cpa)
 
-SQLITE_PATH = BASE_DIR / "pdv_cpa.db"
+if settings.SQLITE_PATH:
+    SQLITE_PATH = Path(settings.SQLITE_PATH)
+elif getattr(sys, "frozen", False):
+    SQLITE_PATH = Path(sys.executable).resolve().parent / "pdvcpa.db"
+else:
+    SQLITE_PATH = Path(__file__).resolve().parents[4] / "pdvcpa.db"
+
 SQLITE_URL = f"sqlite:///{SQLITE_PATH}"
 
 # 2. Engines (MySQL central via .env + SQLite contingência local)
@@ -30,7 +42,7 @@ engine_sqlite = create_engine(
     echo=settings.DEBUG
 )
 
-# Alias 'engine' para manter compatibilidade com scripts legados que importam 'engine'
+# Alias para manter compatibilidade com scripts que importam 'engine'
 engine = engine_sqlite
 
 @event.listens_for(engine_sqlite, "connect")
@@ -59,14 +71,34 @@ def get_active_engine():
     return engine_mysql if mysql_online() else engine_sqlite
 
 def inicializar_bancos() -> None:
-    """Cria exclusivamente as tabelas oficiais do PDV no MySQL e no SQLite."""
-    from backend.apis.mysql.orm.models import (
-        Caixa, CaixaMovimento, MovimentacaoPerdasEstoque, AuditoriaProdutosFalhas
-    )
+    """Cria exclusivamente as tabelas oficiais do model_unificado no MySQL e no SQLite."""
     from backend.models.model_unificado import (
-                Emitente, Destinatario, Produto,
-                NfeNumeracao, Nfe, NfeItem, NfeItemImposto, NfePagamento            
-            )
+        Emitente,
+        Destinatario,
+        Produto,
+        NfeNumeracao,
+        Nfe,
+        NfeItem,
+        NfeItemImposto,
+        NfePagamento,
+        Usuario,
+        Suprimento,
+        Sangria,
+        Caixa,
+        CronogramaTransicaoIbsCbs,
+        RecebimentoCaderneta,
+        NaturezaOperacao,
+        ResponsavelTecnico,
+        Fornecedor,
+        NfeEntrada,
+        NfeEntradaDuplicata,
+        NfeEntradaItem,
+        ProdutoFornecedor,
+        RegraIbscbsNcm,
+        NfeEvento, NfeInutilizacao ,NfeDuplicata,
+        InventarioFechamento, InventarioFechamentoItem,
+    )
+
     tabelas_oficiais = [
         Emitente.__table__,
         Destinatario.__table__,
@@ -76,7 +108,28 @@ def inicializar_bancos() -> None:
         NfeItem.__table__,
         NfeItemImposto.__table__,
         NfePagamento.__table__,
-        
+        Usuario.__table__,
+        Suprimento.__table__,
+        Sangria.__table__,
+        Caixa.__table__,
+        CronogramaTransicaoIbsCbs.__table__,
+        RecebimentoCaderneta.__table__,
+        NcmConhecimentoFiscal.__table__,
+        ClassificacaoTributariaSvrs.__table__,
+        HistoricoCompraMalha.__table__,
+        NaturezaOperacao.__table__,
+        ResponsavelTecnico.__table__,
+        Fornecedor.__table__,
+        NfeEntrada.__table__,
+        NfeEntradaDuplicata.__table__,
+        NfeEntradaItem.__table__,
+        ProdutoFornecedor.__table__,
+        RegraIbscbsNcm.__table__,
+        NfeEvento.__table__, 
+        NfeInutilizacao.__table__, 
+        NfeDuplicata.__table__,
+        InventarioFechamento.__table__,
+        InventarioFechamentoItem.__table__,
     ]
 
     if mysql_online():
@@ -96,11 +149,22 @@ def inicializar_bancos() -> None:
             conn.close()
             SQLModel.metadata.create_all(engine_mysql, tables=tabelas_oficiais)
         except Exception as e:
-            print(f"[AVISO] Falha ao inicializar MySQL (operando em SQLite): {e}")
+            print(f"[AVISO] Falha ao criar tabelas no MySQL: {e}")
+
+        # Roda o seed no MySQL em bloco separado para expor qualquer erro de insert
+        try:
+            with Session(engine_mysql) as session_my:
+                executar_todos_seeds_iniciais(session_my)
+                session_my.commit()
+        except Exception as e:
+            print(f"[AVISO] Falha ao popular NaturezaOperacao no MySQL: {e}")
 
     SQLModel.metadata.create_all(engine_sqlite, tables=tabelas_oficiais)
+    with Session(engine_sqlite) as session_sq:
+        executar_todos_seeds_iniciais(session_sq)
+        session_sq.commit()
 
-# Alias para manter compatibilidade caso algum arquivo chame init_db()
+# Alias para manter compatibilidade caso algum script chame init_db()
 init_db = inicializar_bancos
 
 def get_session():

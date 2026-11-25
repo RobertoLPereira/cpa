@@ -7,9 +7,16 @@ export const NOMES_FORMA_PGTO = {
   "02": "02 - CHEQUE",
   "03": "03 - CARTÃO DE CRÉDITO",
   "04": "04 - CARTÃO DE DÉBITO",
-  "05": "05 - CRÉDITO LOJA",
+  "05": "05 - Caderneta / Fiado",
   "17": "17 - PIX",
   "99": "99 - OUTROS"
+};
+
+export const NATUREZAS_PDV = {
+  "VENDA": { codigo: "VENDA", label: "VENDA NORMAL (Art. 4º)", cor: "#4ade80" },
+  "VENDA_FUNC": { codigo: "VENDA_FUNC", label: "VENDA FUNCIONÁRIO / SÓCIO (Art. 5º - Base Mercado)", cor: "#fbbf24" },
+  "TRANSF": { codigo: "TRANSF", label: "TRANSFERÊNCIA ENTRE LOJAS (Art. 6º - Não Incid.)", cor: "#38bdf8" },
+  "AMOSTRA": { codigo: "AMOSTRA", label: "AMOSTRA GRÁTIS / DOAÇÃO (Art. 5º/6º)", cor: "#c084fc" }
 };
 
 export const estadoPDV = {
@@ -19,6 +26,7 @@ export const estadoPDV = {
   carrinho: [],
   cpfCnpjCliente: null,
   nomeCliente: null,
+  naturezaCodigo: "VENDA",
   totalBruto: 0.00,
   totalLiquido: 0.00,
   totalDesconto: 0.00,
@@ -31,6 +39,7 @@ export function resetarEstadoVenda() {
   estadoPDV.carrinho = [];
   estadoPDV.cpfCnpjCliente = null;
   estadoPDV.nomeCliente = null;
+  estadoPDV.naturezaCodigo = "VENDA";
   estadoPDV.totalBruto = 0.00;
   estadoPDV.totalLiquido = 0.00;
   estadoPDV.totalDesconto = 0.00;
