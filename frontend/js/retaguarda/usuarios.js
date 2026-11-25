@@ -9,6 +9,43 @@ function getEndpoint() {
 }
 
 let timerBusca = null;
+export async function duplicarUsuario(id) {
+  try {
+    const resp = await fetch(`${getEndpoint()}/${id}`);
+    const reg = await resp.json();
+    if (!resp.ok) throw new Error(reg.detail || "Erro ao carregar usuário base.");
+
+    // Abre o formulário em modo NOVO (itemId = null -> fará POST ao salvar)
+    await abrirFormUsuarios(null);
+
+    const form = document.getElementById("form-ret-usuarios");
+    if (!form) return;
+
+    const camposCopiar = [
+      "usua_cliente", "usua_grupo_geral", "usua_grupo_pdv",
+      "lembrete", "dias_validade", "usua_obs", "situacao",
+      "modelonfe", "nivel", "alterar_qtde"
+    ];
+
+    camposCopiar.forEach((campo) => {
+      const el = form.querySelector(`[name="${campo}"]`);
+      if (el && reg[campo] !== null && reg[campo] !== undefined) {
+        el.value = reg[campo];
+      }
+    });
+
+    // Limpa nome e senha para preencher os dados da nova pessoa
+    const inpNome = form.querySelector('[name="usua_nome"]');
+    const inpSenha = form.querySelector('[name="usua_senha"]');
+    if (inpNome) {
+      inpNome.value = "";
+      inpNome.focus();
+    }
+    if (inpSenha) inpSenha.value = "";
+  } catch (e) {
+    alert("Falha ao duplicar perfil: " + e.message);
+  }
+}
 
 export async function abrirListaUsuarios() {
   const container = document.getElementById("view-modulo-retaguarda");
@@ -32,13 +69,13 @@ export async function abrirListaUsuarios() {
       <table class="tabela-produtos">
         <thead>
           <tr>
-            <th>USUA_NOME</th>
-            <th>USUA_CLIENTE</th>
-            <th>USUA_GRUPO_GERAL</th>
-            <th>USUA_GRUPO_PDV</th>
-            <th>USUA_SENHA</th>
-            <th>DATA_CADASTRO</th>
-            <th style="width:110px; text-align:center;">AÇÕES</th>
+            <th>Nome</th>
+            <th>Empresa</th>
+            <th>Grupo Geral</th>
+            <th>PDV Grupo</th>
+            <th>Senha</th>
+            <th>Cadastrado em</th>
+            <th style="width:110px; text-align:center;">Ações</th>
           </tr>
         </thead>
         <tbody id="ret-tbody-usuarios"></tbody>
@@ -81,8 +118,9 @@ export async function buscarUsuarios() {
           <td>${r.usua_grupo_pdv ?? ''}</td>
           <td>${r.usua_senha ?? ''}</td>
           <td>${r.data_cadastro ?? ''}</td>
-        <td style="text-align:center;">
+        <td style="text-align:center;white-space:nowrap;">
           <button onclick="window.retUsuarios.abrirForm('${r.id_usuario}')" class="btn-pdv" style="padding:2px 6px;">Editar</button>
+          <button onclick="window.retUsuarios.duplicar(${r.id_usuario})" class="btn-pdv" style="padding:2px 6px; color:#0284c7;" title="Criar novo usuário copiando este perfil">📋 Duplicar</button>
           <button onclick="window.retUsuarios.excluir('${r.id_usuario}')" class="btn-pdv" style="padding:2px 6px; color:#cc0000;">X</button>
         </td>
       </tr>
@@ -111,23 +149,40 @@ export async function abrirFormUsuarios(itemId = null) {
 
     <form id="form-ret-usuarios" class="bevel-panel" style="padding:14px;">
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px;">
-        <div><label style="${estiloLabel}">USUA_NOME</label><input name="usua_nome" type="text" value="${reg.usua_nome ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">USUA_CLIENTE</label><input name="usua_cliente" type="number" step="1" value="${reg.usua_cliente ?? 0}"  style="${estiloInput}  text-align:right;" /></div>
-        <div><label style="${estiloLabel}">USUA_GRUPO_GERAL</label><input name="usua_grupo_geral" type="text" value="${reg.usua_grupo_geral ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">USUA_GRUPO_PDV</label><input name="usua_grupo_pdv" type="text" value="${reg.usua_grupo_pdv ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">USUA_SENHA</label><input name="usua_senha" type="text" value="${reg.usua_senha ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">DATA_CADASTRO</label><input name="data_cadastro" type="text" value="${reg.data_cadastro ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">ULT_GRAVACAO</label><input name="ult_gravacao" type="text" value="${reg.ult_gravacao ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">LEMBRETE</label><input name="lembrete" type="text" value="${reg.lembrete ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">DIAS_VALIDADE</label><input name="dias_validade" type="number" step="1" value="${reg.dias_validade ?? 0}"  style="${estiloInput}  text-align:right;" /></div>
-        <div><label style="${estiloLabel}">VALIDADE_SENHA</label><input name="validade_senha" type="text" value="${reg.validade_senha ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">USUA_FOTO</label><input name="usua_foto" type="text" value="${reg.usua_foto ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">USUA_OBS</label><input name="usua_obs" type="text" value="${reg.usua_obs ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">SITUACAO</label><input name="situacao" type="text" value="${reg.situacao ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">USUA_CONFIG1</label><input name="usua_config1" type="text" value="${reg.usua_config1 ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">MODELONFE</label><input name="modelonfe" type="text" value="${reg.modelonfe ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">NIVEL</label><input name="nivel" type="text" value="${reg.nivel ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">ALTERAR_QTDE</label><input name="alterar_qtde" type="text" value="${reg.alterar_qtde ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Nome</label><input name="usua_nome" type="text" value="${reg.usua_nome ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Empresa</label><input name="usua_cliente" type="number" step="1" value="${reg.usua_cliente ?? 0}"  style="${estiloInput}  text-align:right;" /></div>
+        <div><label style="${estiloLabel}">Grupo geral</label><input name="usua_grupo_geral" type="text" value="${reg.usua_grupo_geral ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">PDV Grupo</label><input name="usua_grupo_pdv" type="text" value="${reg.usua_grupo_pdv ?? ''}"  style="${estiloInput} " /></div>
+        <!--div><label style="${estiloLabel}">Senha</label><input name="usua_senha" type="text" value="**********"  style="${estiloInput} " /></div-->
+        <div><label style="${estiloLabel}">Senha</label><input name="usua_senha" type="text" value="${reg.usua_senha ?? ''}"  style="${estiloInput} " /></div>
+        <div>
+          <label style="${estiloLabel}">Cadastrado em</label>
+          <input id="usua-data-cadastro" name="data_cadastro" type="text" readonly
+                 value="${window.Validadores ? window.Validadores.isoParaDataBr(reg.data_cadastro) : (reg.data_cadastro ?? '')}"
+                 style="${estiloInput} background:#e2e8f0; color:#475569;" />
+        </div>
+        <div>
+          <label style="${estiloLabel}">Ult. Gravação</label>
+          <input id="usua-ult-gravacao" name="ult_gravacao" type="text" readonly
+                 value="${window.Validadores ? window.Validadores.isoParaDataBr(reg.ult_gravacao) : (reg.ult_gravacao ?? '')}"
+                 style="${estiloInput} background:#e2e8f0; color:#475569;" />
+        </div>
+        <div><label style="${estiloLabel}">Lembrete</label><input name="lembrete" type="text" value="${reg.lembrete ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Validade em dias</label><input name="dias_validade" type="number" step="1" value="${reg.dias_validade ?? 0}"  style="${estiloInput}  text-align:right;" /></div>
+        <div>
+          <label style="${estiloLabel}">Validade Senha(DD/MM/AAAA)</label>
+          <input id="usua-validade-senha" name="validade_senha" type="text" maxlength="10" placeholder="DD/MM/AAAA"
+                 value="${window.Validadores ? window.Validadores.isoParaDataBr(reg.validade_senha) : (reg.validade_senha ?? '')}"
+                 onblur="window.Validadores && window.Validadores.validarData(this, { compara: 'Anterior', outroCampo: document.getElementById('usua-ult-gravacao') || document.getElementById('usua-data-cadastro'), sinal: '<', mensagem: 'A validade da senha não pode ser anterior à data de cadastro/alteração!' })"
+                 style="${estiloInput}" />
+        </div>
+        <div><label style="${estiloLabel}">Foto</label><input name="usua_foto" type="text" value="${reg.usua_foto ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Observação</label><input name="usua_obs" type="text" value="${reg.usua_obs ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Situação</label><input name="situacao" type="text" value="${reg.situacao ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Configuração</label><input name="usua_config1" type="text" value="${reg.usua_config1 ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Modelo da NFe</label><input name="modelonfe" type="text" value="${reg.modelonfe ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Nível</label><input name="nivel" type="text" value="${reg.nivel ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">Alt. Quantidade</label><input name="alterar_qtde" type="text" value="${reg.alterar_qtde ?? ''}"  style="${estiloInput} " /></div>
       </div>
       <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #cbd5e1; padding-top:12px;">
         <button type="button" onclick="window.retUsuarios.abrirLista()" class="btn-pdv" style="height:36px; width:110px; color:#cc0000;">Cancelar</button>
@@ -136,9 +191,28 @@ export async function abrirFormUsuarios(itemId = null) {
     </form>
   `;
 
-  document.getElementById("form-ret-usuarios").addEventListener("submit", async (e) => {
+    document.getElementById("form-ret-usuarios").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const inpValidade = document.getElementById("usua-validade-senha");
+    const inpRef = document.getElementById("usua-ult-gravacao")?.value
+      ? document.getElementById("usua-ult-gravacao")
+      : document.getElementById("usua-data-cadastro");
+
+    if (inpValidade && window.Validadores) {
+      const ok = window.Validadores.validarData(inpValidade, {
+        compara: "Anterior",
+        outroCampo: inpRef,
+        sinal: "<",
+        mensagem: "A validade da senha não pode ser anterior à data de cadastro/alteração!"
+      });
+      if (!ok) return;
+    }
+
     const payload = Object.fromEntries(new FormData(e.target).entries());
+    if (window.Validadores && payload.validade_senha) {
+      payload.validade_senha = window.Validadores.dataBrParaIso(payload.validade_senha);
+    }
+
     const url = itemId ? `${getEndpoint()}/${itemId}` : getEndpoint();
     const method = itemId ? "PUT" : "POST";
 
@@ -168,5 +242,6 @@ window.retUsuarios = {
   abrirLista: abrirListaUsuarios,
   buscar: buscarUsuarios,
   abrirForm: abrirFormUsuarios,
-  excluir: excluirUsuarios
+  excluir: excluirUsuarios,
+  duplicar: duplicarUsuario
 };

@@ -5,6 +5,7 @@ import time
 import webbrowser
 import uvicorn
 from dotenv import load_dotenv
+from backend.config.config import settings
 
 # 1. Garante que o diretório base seja a pasta onde o .exe (ou script) está localizado
 if getattr(sys, "frozen", False):
@@ -27,13 +28,13 @@ env_path = os.path.join(BASE_DIR, ".env")
 if os.path.exists(env_path):
     load_dotenv(env_path)
 
-from backend.apis.mysql.orm.main_orm import app
+from backend.apis.main import app
 
 def abrir_navegador():
     time.sleep(1.5)
-    webbrowser.open("http://localhost:8000")
+    host_url = (settings.SERVIDOR_LOCAL or "http://localhost").rstrip("/")
+    webbrowser.open(f"{host_url}:{settings.PORTA_LOCAL}")
 
 if __name__ == "__main__":
-    # Abre automaticamente o frontend no navegador padrão após subir o servidor
     threading.Thread(target=abrir_navegador, daemon=True).start()
-    uvicorn.run(app, host="0.0.0.0", port=8000, reload=False, workers=1)
+    uvicorn.run(app, host="0.0.0.0", port=settings.PORTA_LOCAL, reload=False, workers=1)

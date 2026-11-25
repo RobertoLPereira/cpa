@@ -1,9 +1,9 @@
 Executar o backend: Dentro da pasta cpa
   - python -m venv .venv
   - .venv\Scripts\Activate.ps1
-  - python backend.apis.mysql.orm.main_orm.py
+  - python -m backend.apis.main
 Executar o frontend:
-  - python -m http.server 4000
+  localhost:8000 -> porque o próprio bancend disponibiliza o frontend junto
 Obs.: Sempre que alterar um arquivo no frontend, altere a linha de versão do sw.js CACHE_NAME
 para que o browser não use versão anterior. Adicione 1 na versão que estiver lá.
 Comando para gerar a distribuição:

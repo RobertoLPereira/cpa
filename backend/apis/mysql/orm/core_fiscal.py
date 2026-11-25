@@ -6,7 +6,7 @@ from xml.dom import minidom
 from sqlmodel import Session, select
 from sqlalchemy.orm import contains_eager
 # Garanta que o import está vindo do arquivo oficial unificado:
-from backend.apis.mysql.orm.models import Produtos, ProdutosTributos, VendaItem, AuditoriaProdutosFalhas
+from backend.apis.mysql.orm.models_old import Produtos, ProdutosTributos, VendaItem, AuditoriaProdutosFalhas
 
 def decompor_codigo_scanner(codigo_lido: str) -> Tuple[bool, str, Optional[Decimal]]:
     """Decompõe o código escaneado no PDV para balanças ou IDs curtos."""

@@ -4,6 +4,7 @@
 import { estadoPDV, formatarMoeda, getTerminal } from "../state.js";
 import { pdvAPI } from "../api.js";
 import { focarEAN, imprimirReimpressaoNaBobina } from "./bobina.js";
+import { imprimirDanfeNfce } from "./danfe-nfce.js";
 
 let notasEncontradas = [];
 let indiceNota = -1;
@@ -49,18 +50,21 @@ function renderizarTabela() {
 
   tbody.innerHTML = notasEncontradas.map((n, idx) => {
     const sel = idx === indiceNota ? "selecionado" : "";
-    const corStatus = n.status_sefaz === "AUTORIZADA" ? "#16a34a" : "#cc0000";
+    const autorizada = n.status_sefaz === "AUTORIZADA";
+    const corStatus = autorizada ? "#16a34a" : "#cc0000";
+    const labelStatus = autorizada ? "AUTORIZADA" : `${n.status_sefaz || "PENDENTE"} (CONTINGÊNCIA)`;
+
     return `
       <tr class="${sel}"
           onclick="window.pdvUI.selecionarLinhaReimp(${idx})"
-          ondblclick="window.pdvUI.executarReimpressao(false, false)">
+          ondblclick="window.pdvUI.executarReimpressao(false, true)">
         <td>${String(n.nnf).padStart(6, "0")}</td>
         <td>${n.serie}</td>
         <td>${n.modelo}</td>
         <td>${(n.dhemi || "").replace("T", " ").substring(0, 16)}</td>
         <td>${n.cliente_nome}</td>
         <td style="text-align:right;">${formatarMoeda(n.vnf)}</td>
-        <td style="text-align:center; color:${sel ? "#fff" : corStatus};">${n.status_sefaz}</td>
+        <td style="text-align:center; font-weight:bold; color:${sel ? "#fff" : corStatus};">${labelStatus}</td>
       </tr>
     `;
   }).join("");
@@ -77,7 +81,7 @@ export function selecionarLinhaReimp(idx) {
   renderizarTabela();
 }
 
-export async function executarReimpressao(apenasBaixarXml = false, imprimirDireto = false) {
+export async function executarReimpressao(apenasBaixarXml = false, imprimirDireto = true) {
   if (indiceNota < 0 || !notasEncontradas[indiceNota]) return;
   const notaResumo = notasEncontradas[indiceNota];
 
@@ -98,8 +102,11 @@ export async function executarReimpressao(apenasBaixarXml = false, imprimirDiret
     }
 
     fecharModalReimpressao();
-    imprimirReimpressaoNaBobina(dados);
-    if (imprimirDireto) setTimeout(() => window.print(), 150);
+    if (imprimirDireto) {
+      imprimirDanfeNfce(dados);
+    } else {
+      imprimirReimpressaoNaBobina(dados);
+    }
   } catch (e) {
     alert("Falha na reimpressão: " + e.message);
   }
@@ -133,7 +140,7 @@ export function inicializarModalReimpressao() {
     } else if (e.key === "ArrowUp" && indiceNota > 0) {
       e.preventDefault(); indiceNota--; renderizarTabela();
     } else if (e.key === "Enter") {
-      e.preventDefault(); executarReimpressao(false, false);
+      e.preventDefault(); executarReimpressao(false, true);
     } else if (e.key === "Escape") {
       e.preventDefault(); fecharModalReimpressao();
     }

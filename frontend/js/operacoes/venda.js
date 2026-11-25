@@ -4,18 +4,27 @@
 import { estadoPDV, resetarEstadoVenda, formatarMoeda, getOperador } from "../state.js";
 import { pdvAPI } from "../api.js";
 import { pedirDadoModal } from "../ui/modal-universal.js";
-import { focarEAN, atualizarVisoresTotais, limparTelaVisual, renderizarItensBobina } from "../ui/bobina.js";
-import { verificarPermissaoGerente } from "./gaveta.js";
-
+import { focarEAN, atualizarVisoresTotais, limparTelaVisual, renderizarItensBobina,desativarModoPrecoManual,ativarModoPrecoManual} from "../ui/bobina.js";
+import { verificarPermissaoGerente ,sincronizarBotaoStatusCaixa , gerenciarAberturaFechamentoCaixa} from "./gaveta.js";
+let itemAguardandoPreco = null;
 export function limparVendaCompleta() {
   resetarEstadoVenda();
   limparTelaVisual();
 }
 
-export function iniciarVenda() {
+export async function iniciarVenda() {
   if (estadoPDV.vendaIniciada && estadoPDV.carrinho.length > 0) {
     return alert("Para iniciar uma nova venda, finalize ou cancele a venda em aberto!");
   }
+
+  // Verifica na tabela 'caixa' se o turno do dia já foi aberto
+  const aberto = await sincronizarBotaoStatusCaixa();
+  if (!aberto) {
+    alert("CAIXA FECHADO!\n\nInforme o valor de abertura (fundo de troco) antes de iniciar as vendas.");
+    await gerenciarAberturaFechamentoCaixa();
+    return false;
+  }
+
   limparVendaCompleta();
   estadoPDV.vendaIniciada = true;
 
@@ -25,10 +34,14 @@ export function iniciarVenda() {
   document.getElementById("btn-iniciar").disabled = true;
   document.getElementById("btn-acrescimo").disabled = false;
   focarEAN();
+  return true;
 }
 
 export async function registrarItem(codigoInformado = null) {
-  if (!estadoPDV.vendaIniciada) iniciarVenda();
+  if (!estadoPDV.vendaIniciada) {
+    const iniciou = await iniciarVenda();
+    if (!iniciou) return;
+  }
   const inp = document.getElementById("input-scanner");
   const codigo = (codigoInformado ?? inp.value).trim();
   if (!codigo) return;
@@ -37,13 +50,13 @@ export async function registrarItem(codigoInformado = null) {
     codigo,
     quantidade: estadoPDV.qtdeProxima,
     preco_contingencia: 0.00,
+    preco_incluido_manualmente: false,
     acrescimo_perc: estadoPDV.percAcrescimo
   });
 
   inp.value = "";
   estadoPDV.qtdeProxima = 1.00;
   document.getElementById("input-quantidade").value = "1.00";
-  focarEAN();
 
   await sincronizarCupom();
 }
@@ -55,20 +68,36 @@ export async function sincronizarCupom() {
   }
 
   try {
-    const dados = await pdvAPI.calcularCupom(estadoPDV.carrinho);
+    //const dados = await pdvAPI.calcularCupom(estadoPDV.carrinho);
+    const dados = await pdvAPI.calcularCupom(estadoPDV.carrinho, estadoPDV.naturezaCodigo);
     if (dados.itens_bloqueados && dados.itens_bloqueados.length > 0) {
       const bloq = dados.itens_bloqueados[0];
-      alert(`ALERTA: '${bloq.nome_produto.toUpperCase()}' está sem preço ou não cadastrado!`);
-      estadoPDV.carrinho.pop();
+      const itemPendente = estadoPDV.carrinho.pop();
+
+      // Se o produto existe mas está com preço zerado -> ativa entrada direta no #txt-preco-unit
+      if (bloq.status === "BLOQUEADO") {
+        itemAguardandoPreco = itemPendente;
+        ativarModoPrecoManual(bloq.nome_produto);
+        return;
+      }
+
+      // Produto não cadastrado
+      alert(`ALERTA: '${bloq.nome_produto}' (${bloq.motivo || "Não localizado"})`);
+      focarEAN();
       return;
     }
 
-    renderizarItensBobina(dados.itens_aprovados);
+    desativarModoPrecoManual();
+    renderizarItensBobina(dados.itens_aprovados, dados.resumo);
     estadoPDV.totalBruto = dados.resumo.vNF;
     atualizarVisoresTotais();
+    focarEAN();
+
   } catch (erro) {
     alert("Falha ao comunicar com o Motor Fiscal: " + erro.message);
     estadoPDV.carrinho.pop();
+    desativarModoPrecoManual();
+    focarEAN();
   }
 }
 
@@ -196,4 +225,36 @@ export function cancelarVenda() {
     lblStatus.style.color = "#cc0000";
     document.getElementById("bobina-cupom").innerText += "\n************************************************\nVENDA CANCELADA\n";
   }
+}
+export async function confirmarPrecoManual() {
+  if (!itemAguardandoPreco) return;
+
+  const inpPreco = document.getElementById("txt-preco-unit");
+  const valorDigitado = parseFloat(inpPreco.value.replace(/\./g, "").replace(",", "."));
+
+  if (isNaN(valorDigitado) || valorDigitado <= 0) {
+    // Pulsa levemente a borda se tentar confirmar 0,00
+    inpPreco.style.border = "2px solid #dc2626";
+    inpPreco.focus();
+    inpPreco.select();
+    return;
+  }
+
+  itemAguardandoPreco.preco_contingencia = valorDigitado;
+  itemAguardandoPreco.preco_incluido_manualmente = true;
+
+  estadoPDV.carrinho.push(itemAguardandoPreco);
+  itemAguardandoPreco = null;
+
+  await sincronizarCupom();
+}
+
+export function cancelarPrecoManual() {
+  if (!itemAguardandoPreco) return;
+  itemAguardandoPreco = null;
+  desativarModoPrecoManual();
+  if (estadoPDV.carrinho.length === 0) {
+    limparTelaVisual();
+  }
+  focarEAN();
 }

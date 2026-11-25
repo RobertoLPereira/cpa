@@ -1,20 +1,124 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import SQLModel, Field, Session, select
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlmodel import Session, select
 
+from backend.apis.caixa_service import classificar_ncm_lc214
 from backend.apis.mysql.orm.database_unificado import get_session
-from backend.models.produto.produto_model import Produto
+from backend.models.model_unificado import Produto, agora_iso
 
 produtos_router = APIRouter(prefix="/api/v1/retaguarda/produtos", tags=["Retaguarda"])
 
+CAMPOS_DECIMAIS = (
+    "vuncom", "vuntrib", "fator_conversao", "estoque_atual",
+    "icms_picms", "pis_ppis", "cofins_pcofins",
+    "ibpt_fed", "ibpt_est", "ibscbs_pred", "ibs_pibsuf", "cbs_pcbs",
+)
+
+
+def _to_decimal(valor, padrao: str = "0.00") -> Decimal:
+    if valor is None or str(valor).strip() == "":
+        return Decimal(padrao)
+    try:
+        return Decimal(str(valor).strip().replace(",", "."))
+    except (InvalidOperation, ValueError):
+        return Decimal(padrao)
+
+
+def _normalizar_campos_produto(prod: Produto):
+    prod.cprod = (prod.cprod or "").strip()
+    prod.xprod = (prod.xprod or "").strip().upper()
+    prod.cean = (prod.cean or "").strip() or "SEM GTIN"
+    prod.ceantrib = (prod.ceantrib or "").strip() or prod.cean
+    prod.utrib = (prod.utrib or "").strip() or (prod.ucom or "UN")
+    prod.cest = (prod.cest or "").strip() or None
+    prod.cbenef = (prod.cbenef or "").strip() or None
+    prod.ind_monofasico = int(prod.ind_monofasico or 0)
+
+    for campo in CAMPOS_DECIMAIS:
+        padrao = "1.0000" if campo == "fator_conversao" else "0.00"
+        setattr(prod, campo, _to_decimal(getattr(prod, campo, None), padrao))
+
+    if prod.vuntrib <= Decimal("0"):
+        prod.vuntrib = prod.vuncom
+
+
+class RegraNcmInput(BaseModel):
+    ncm_prefixo: str
+    anexo_lc214: str
+    descricao_regra: str
+    ibscbs_cst: str
+    cclasstrib: str
+    perc_reducao: Decimal
+
+
+@produtos_router.get("/regras-ncm")
+def listar_regras_ncm(session: Session = Depends(get_session)):
+    rows = session.exec(
+        text("SELECT id, ncm_prefixo, anexo_lc214, descricao_regra, ibscbs_cst, cclasstrib, perc_reducao FROM regras_ibscbs_ncm ORDER BY anexo_lc214, ncm_prefixo")
+    ).all()
+    return {
+        "regras": [
+            {
+                "id": r.id,
+                "ncm_prefixo": r.ncm_prefixo,
+                "anexo_lc214": r.anexo_lc214,
+                "descricao_regra": r.descricao_regra,
+                "ibscbs_cst": r.ibscbs_cst,
+                "cclasstrib": r.cclasstrib,
+                "perc_reducao": float(r.perc_reducao),
+            }
+            for r in rows
+        ]
+    }
+
+
+@produtos_router.post("/regras-ncm")
+def salvar_regra_ncm(dados: RegraNcmInput, session: Session = Depends(get_session)):
+    ncm_p = "".join(filter(str.isdigit, dados.ncm_prefixo))
+    if len(ncm_p) < 4:
+        raise HTTPException(status_code=400, detail="Informe ao menos 4 dígitos para o prefixo NCM.")
+
+    session.exec(
+        text("""
+            INSERT INTO regras_ibscbs_ncm (ncm_prefixo, anexo_lc214, descricao_regra, ibscbs_cst, cclasstrib, perc_reducao)
+            VALUES (:ncm, :anexo, :desc, :cst, :cclass, :pred)
+        """),
+        params={
+            "ncm": ncm_p,
+            "anexo": dados.anexo_lc214.strip().upper(),
+            "desc": dados.descricao_regra.strip(),
+            "cst": dados.ibscbs_cst.strip().zfill(3),
+            "cclass": dados.cclasstrib.strip().zfill(6),
+            "pred": float(dados.perc_reducao),
+        },
+    )
+    session.commit()
+    return {"mensagem": f"Regra NCM {ncm_p} ({dados.anexo_lc214}) salva com sucesso!"}
+
+
+@produtos_router.post("/regras-ncm/reprocessar-produtos")
+def reprocessar_produtos_existentes(session: Session = Depends(get_session)):
+    produtos = session.exec(select(Produto)).all()
+    atualizados = 0
+    for p in produtos:
+        enq = classificar_ncm_lc214(session, p.ncm)
+        p.ibscbs_cst = enq["cst"]
+        p.ibscbs_cclasstrib = enq["cclasstrib"]
+        p.ibscbs_pred = Decimal(str(enq["pred"]))
+        session.add(p)
+        atualizados += 1
+    session.commit()
+    return {"mensagem": f"{atualizados} produtos reclassificados conforme os Anexos da LC 214/2025."}
 @produtos_router.get("")
 def listar_produtos(
     q: str = "",
     filtro: str = "TODOS",  # TODOS | SEM_PRECO | SEM_IBSCBS
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
 ):
     try:
         stmt = select(Produto)
@@ -22,10 +126,10 @@ def listar_produtos(
         if q.strip():
             termo = f"%{q.strip()}%"
             stmt = stmt.where(
-                (Produto.xprod.ilike(termo)) |
-                (Produto.cprod.ilike(termo)) |
-                (Produto.cean.ilike(termo)) |
-                (Produto.ncm.ilike(termo))
+                (Produto.xprod.ilike(termo))
+                | (Produto.cprod.ilike(termo))
+                | (Produto.cean.ilike(termo))
+                | (Produto.ncm.ilike(termo))
             )
 
         if filtro == "SEM_PRECO":
@@ -55,14 +159,8 @@ def criar_produto(dados: Produto, session: Session = Depends(get_session)):
             raise HTTPException(status_code=400, detail=f"Já existe um produto com o código '{dados.cprod}'.")
 
         dados.id = str(uuid.uuid4())
-        dados.cprod = dados.cprod.strip()
-        dados.xprod = dados.xprod.strip().upper()
-        dados.cean = (dados.cean or "").strip() or "SEM GTIN"
-        dados.ceantrib = (dados.ceantrib or "").strip() or dados.cean
-        dados.utrib = (dados.utrib or "").strip() or dados.ucom
-        if Decimal(str(dados.vuntrib or "0")) <= Decimal("0"):
-            dados.vuntrib = dados.vuncom
-        dados.atualizado_em = datetime.now().isoformat()
+        _normalizar_campos_produto(dados)
+        dados.atualizado_em = agora_iso()
 
         session.add(dados)
         session.commit()
@@ -86,11 +184,8 @@ def atualizar_produto(produto_id: str, dados: Produto, session: Session = Depend
         for chave, valor in campos.items():
             setattr(prod, chave, valor)
 
-        prod.xprod = prod.xprod.strip().upper()
-        prod.cean = (prod.cean or "").strip() or "SEM GTIN"
-        prod.ceantrib = (prod.ceantrib or "").strip() or prod.cean
-        prod.utrib = (prod.utrib or "").strip() or prod.ucom
-        prod.atualizado_em = datetime.now().isoformat()
+        _normalizar_campos_produto(prod)
+        prod.atualizado_em = agora_iso()
 
         session.add(prod)
         session.commit()

@@ -1,0 +1,6 @@
+
+Domínio / Módulo	Endpoints / Telas Pertencentes	Quem Deve Enxergar (Perfis)
+1. Operação PDV & Frente de Caixa	Turnos (abrir, fechar-cego), Vendas (calcular-cupom, finalizar-venda), Suprimento, Sangria, Leitura X, Reimpressão/Cancelamento NFC-e, CRUD Caixas.	CAIXA, FISCAL, GERENTE, SUPORTE
+2. Gerencial da Empresa (Comercial & Financeiro)	Produtos (regras-ncm, CRUD), Entrada XML (importar-xml, de-para, fator), Contas a Pagar (contas-pagar), Caderneta (saldos, receber), Radar de Reposição & Scorecard, Malha de Preços, Simulador de Cotação, Relatório Movimento Período.	GERENTE, COMPRAS, FINANCEIRO, SUPORTE
+3. Módulo Contábil & Fiscal	Emissor NF-e Saída (Mod. 55), DANFE A4, Relatório e Reenvio SEFAZ, Naturezas de Operação (LC 214), Cronograma Reforma, Saneamento Fiscal (auditar, normalizar-lote), Tabela SVRS, Motor NCM/TIPI, Inventário Abertura CBS (31/12/2026), Pacote Fiscal Contador (exportar-zip), Caderneta Contador.	CONTADOR, FISCAL, GERENTE, SUPORTE
+4. Suporte de TI & Implantação	Dados do Emitente, Numeração NF-e/NFC-e, Usuários, Assistente de Implantação (checklist), Sincronização Bancos (sincronizar-agora), Importação Lote JSON e Gerador Dev (/dev/*).	SUPORTE (e GERENTE apenas em Usuários/Numeração)

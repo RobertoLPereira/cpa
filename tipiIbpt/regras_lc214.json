@@ -1,0 +1,569 @@
+[
+  {
+    "prefixo": "02074300",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "03036300",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "04051000",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "11010010",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "11022000",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "11041200",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "11062000",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "15171000",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "17011400",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "17019900",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "19030000",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "19059090",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": "Pao comum coccao massa farinha de trigo fermento biologico agua e sal"
+  },
+  {
+    "prefixo": "25010020",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "28289011",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "48181000",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "96032100",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "071333",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "03021",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "03031",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "03023",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "19021",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "1006",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0713",
+    "anexo": "Fornecimento ou importação para produtor rural não contribuinte ou TAC",
+    "cst": "200",
+    "cclasstrib": "200002",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0401",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0402",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0901",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0201",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0202",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0207",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0203",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0302",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0303",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0406",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "1102",
+    "anexo": "Operações relacionadas ao FGTS",
+    "cst": "200",
+    "cclasstrib": "200017",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "1106",
+    "anexo": "Operações de resseguro e retrocessão",
+    "cst": "200",
+    "cclasstrib": "200018",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "2501",
+    "anexo": "Operação praticada por sociedades cooperativas optantes por regime específico do IBS e CBS",
+    "cst": "200",
+    "cclasstrib": "200020",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0407",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0701",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0702",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0703",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0803",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0805",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0808",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "1507",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "1512",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0403",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0409",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "2009",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0801",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "3401",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "3306",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "9603",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "4818",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "9619",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "2828",
+    "anexo": "Fornecimento dos produtos de higiene pessoal e limpeza (Anexo VIII)",
+    "cst": "200",
+    "cclasstrib": "200035",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0204",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0304",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0705",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0706",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0714",
+    "anexo": "Fornecimento dos produtos hortícolas, frutas e ovos (Anexo XV)",
+    "cst": "200",
+    "cclasstrib": "200014",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "0903",
+    "anexo": "Vendas de produtos destinados à alimentação humana (Anexo I)",
+    "cst": "200",
+    "cclasstrib": "200003",
+    "pred": 100.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "1601",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  },
+  {
+    "prefixo": "1602",
+    "anexo": "Fornecimento dos alimentos destinados ao consumo humano (Anexo VII)",
+    "cst": "200",
+    "cclasstrib": "200034",
+    "pred": 60.0,
+    "monofasico": 0,
+    "exigencia_legal": ""
+  }
+]

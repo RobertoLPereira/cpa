@@ -1,0 +1,229 @@
+import csv
+import re
+from pathlib import Path
+from sqlmodel import Session, delete
+
+try:
+    from pypdf import PdfReader
+    PDF_ENGINE = "pypdf"
+except ImportError:
+    import pdfplumber
+    PDF_ENGINE = "pdfplumber"
+
+from backend.models.fiscal_ncm_models import NcmConhecimentoFiscal
+from sqlalchemy import select, text
+from backend.models.model_unificado import ClassificacaoTributariaSvrs
+from backend.suporte.validador_malha_sefaz import garantir_tabela_svrs
+from backend.suporte.sincronizador_lc214 import sincronizar_e_carregar_regras_lc214
+from backend.suporte.indexador_nesh_oma import indexar_nesh_e_oma_completo
+
+def resolver_pasta_fontes(pasta_base: str = "") -> Path:
+    raiz = Path(__file__).resolve().parents[2]
+    for c in [Path(pasta_base) if pasta_base else None, raiz / "tipiIbpt", Path("tipiIbpt"), Path(r"D:\cpa\tipiIbpt")]:
+        if c and c.exists() and c.is_dir():
+            return c
+    raise FileNotFoundError("Pasta 'tipiIbpt' não encontrada no projeto.")
+
+
+def ler_pdf_completo(caminho: Path) -> str:
+    if PDF_ENGINE == "pypdf":
+        reader = PdfReader(str(caminho))
+        return "\n".join(p.extract_text() or "" for p in reader.pages)
+    partes = []
+    with pdfplumber.open(str(caminho)) as pdf:
+        for p in pdf.pages:
+            partes.append(p.extract_text() or "")
+    return "\n".join(partes)
+
+def limpar_espacos(txt: str) -> str:
+    return re.sub(r"\s+", " ", txt or "").strip(" -–—:;")
+
+def _parse_float(val: str) -> float:
+    v = (val or "").strip().upper().replace(",", ".").replace("%", "")
+    if v in ("NT", "-", ""):
+        return 0.0
+    try:
+        return float(v)
+    except ValueError:
+        return 0.0
+
+
+def extrair_arvore_tipi_enriquecida(pasta: Path, mapa_nesh: dict, mapa_oma: dict) -> dict[tuple[str, str], NcmConhecimentoFiscal]:
+    """Extrai a TIPI 2026 com concatenação reversa + acoplamento NESH e OMA por (ncm, ex)."""
+    pdfs = [p for p in pasta.glob("*.pdf") if "tipi" in p.name.lower()]
+    if not pdfs:
+        raise FileNotFoundError(f"Arquivo 'tipi.pdf' não encontrado em '{pasta}'.")
+
+    print(f"[TIPI] Processando árvore hierárquica reversa: {pdfs[0].name}...")
+    linhas = ler_pdf_completo(pdfs[0]).splitlines()
+
+    arvore: dict[tuple[str, str], NcmConhecimentoFiscal] = {}
+    hierarquia: dict[int, str] = {}
+    ultimo_ncm = None
+    ultima_desc_rev = ""
+
+    re_pos = re.compile(r"^(\d{2}\.\d{2})\s+(.+)$")
+    re_ncm = re.compile(r"^(\d{4}\.\d{2}\.\d{2})\s+([-–—]*)\s*(.+?)\s+(NT|\d+(?:[.,]\d+)?)$")
+    re_sub = re.compile(r"^(\d{4}\.\d{2})?\s*([-–—]+)\s*(.+)$")
+    re_ex = re.compile(r"^Ex\s*(\d{2})\s*[-–—:]\s*(.+?)(?:\s+(NT|\d+(?:[.,]\d+)?))?$", re.IGNORECASE)
+
+    for raw in linhas:
+        linha = raw.strip()
+        if not linha or linha.startswith("NCM DESCRIÇÃO") or linha.startswith("Capítulo "):
+            continue
+
+        m_pos = re_pos.match(linha)
+        if m_pos and linha[:8].count(".") != 2:
+            hierarquia = {0: limpar_espacos(m_pos.group(2))}
+            continue
+
+        m_ex = re_ex.match(linha)
+        if m_ex and ultimo_ncm:
+            ex_cod = m_ex.group(1).zfill(2)
+            ex_desc = limpar_espacos(m_ex.group(2))
+            pos, subpos = ultimo_ncm[:4], ultimo_ncm[:6]
+            arvore[(ultimo_ncm, ex_cod)] = NcmConhecimentoFiscal(
+                ncm=ultimo_ncm,
+                ex=ex_cod,
+                capitulo=ultimo_ncm[:2],
+                posicao=pos,
+                subposicao=subpos,
+                descricao_curta=ex_desc,
+                descricao_reversa=f"{ex_desc} — {ultima_desc_rev}",
+                aliq_ipi=_parse_float(m_ex.group(3) or "0"),
+                regras_nesh_posicao=mapa_nesh.get(pos, ""),
+                pareceres_oma=mapa_oma.get(subpos, ""),
+            )
+            continue
+
+        m_ncm = re_ncm.match(linha)
+        if m_ncm:
+            ncm = m_ncm.group(1).replace(".", "")
+            tracos = len(m_ncm.group(2))
+            desc_curta = limpar_espacos(m_ncm.group(3))
+            nivel = tracos if tracos > 0 else 1
+
+            hierarquia[nivel] = desc_curta
+            for k in [k for k in hierarquia if k > nivel]:
+                del hierarquia[k]
+
+            partes = [hierarquia[k] for k in sorted(hierarquia.keys(), reverse=True)]
+            unicas = []
+            for p in partes:
+                if not unicas or unicas[-1].lower() != p.lower():
+                    unicas.append(p)
+
+            desc_rev = " — ".join(unicas)
+            ultimo_ncm, ultima_desc_rev = ncm, desc_rev
+            pos, subpos = ncm[:4], ncm[:6]
+
+            arvore[(ncm, "")] = NcmConhecimentoFiscal(
+                ncm=ncm,
+                ex="",
+                capitulo=ncm[:2],
+                posicao=pos,
+                subposicao=subpos,
+                descricao_curta=desc_curta,
+                descricao_reversa=desc_rev,
+                aliq_ipi=_parse_float(m_ncm.group(4)),
+                regras_nesh_posicao=mapa_nesh.get(pos, ""),
+                pareceres_oma=mapa_oma.get(subpos, ""),
+            )
+            continue
+
+        m_sub = re_sub.match(linha)
+        if m_sub:
+            tracos = len(m_sub.group(2))
+            hierarquia[tracos] = limpar_espacos(m_sub.group(3))
+            for k in [k for k in hierarquia if k > tracos]:
+                del hierarquia[k]
+
+    return arvore
+
+def construir_base_mestra_unificada(session: Session, pasta_base: str = "") -> dict:
+    pasta = resolver_pasta_fontes(pasta_base)
+    mapa_nesh, mapa_oma = indexar_nesh_e_oma_completo(pasta, ler_pdf_completo)
+
+    arvore = extrair_arvore_tipi_enriquecida(pasta, mapa_nesh, mapa_oma)
+
+    # 1. Acopla IBPT 26.2.C diretamente na árvore unificada
+    csvs = [c for c in pasta.glob("*.csv") if "ibpt" in c.name.lower()]
+    if csvs:
+        with open(csvs[0], mode="r", encoding="latin-1", errors="replace") as f:
+            delim = ";" if ";" in f.read(2048) else ","
+            f.seek(0)
+            for row in csv.DictReader(f, delimiter=delim):
+                r = {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}
+                if r.get("tipo", "0") != "0":
+                    continue
+                ncm = re.sub(r"\D", "", r.get("codigo", ""))
+                if len(ncm) != 8:
+                    continue
+                ex = re.sub(r"\D", "", r.get("ex", "")).zfill(2) if r.get("ex", "").strip() else ""
+                reg = arvore.get((ncm, ex))
+                if not reg:
+                    desc = limpar_espacos(r.get("descricao", ""))
+                    reg = NcmConhecimentoFiscal(
+                        ncm=ncm, ex=ex, capitulo=ncm[:2], posicao=ncm[:4], subposicao=ncm[:6],
+                        descricao_curta=desc, descricao_reversa=desc,
+                        regras_nesh_posicao=mapa_nesh.get(ncm[:4], ""),
+                        pareceres_oma=mapa_oma.get(ncm[:6], ""),
+                    )
+                    arvore[(ncm, ex)] = reg
+                reg.ibpt_nac_fed = _parse_float(r.get("nacionalfederal"))
+                reg.ibpt_imp_fed = _parse_float(r.get("importadosfederal"))
+                reg.ibpt_est = _parse_float(r.get("estadual"))
+                reg.ibpt_mun = _parse_float(r.get("municipal"))
+                reg.versao_ibpt = r.get("versao", "26.2.C")
+
+    # 2. Mapeia quais NCMs possuem Ex tarifários na própria TIPI/IBPT
+    ex_por_ncm: dict[str, list[NcmConhecimentoFiscal]] = {}
+    for (ncm, ex), reg in arvore.items():
+        if ex:
+            ex_por_ncm.setdefault(ncm, []).append(reg)
+
+    # 3. Aplica regras do banco (regras_ibscbs_ncm + ClassificacaoTributariaSvrs)    
+    regras_banco = sincronizar_e_carregar_regras_lc214(session, pasta)
+
+    for (ncm, ex), reg in arvore.items():
+        for rb in regras_banco:
+            if ncm.startswith(rb["prefixo"]):
+                reg.lc214_anexo = rb["anexo"]
+                reg.lc214_cst = rb["cst"]
+                reg.lc214_cclasstrib = rb["cclasstrib"]
+                reg.lc214_pred = rb["pred"]
+                reg.ind_monofasico = rb["monofasico"]
+                reg.lc214_exigencia_legal = rb["exigencia_legal"]
+                reg.lc214_tipo_regra = "CONDICIONAL_EX" if (rb["exigencia_legal"] and ex == "") else "INCONDICIONAL"
+                break
+
+        # Quando a regra é CONDICIONAL_EX (ex: 19059090 - Pão comum), o NCM pai (ex="") assume
+        # Tributação Integral por padrão e só concede Anexo I (200/200003) se a descrição atender à lei
+        if reg.lc214_tipo_regra == "CONDICIONAL_EX":
+            reg.lc214_anexo = f"Tributação Integral (Benefício restrito a: {reg.lc214_exigencia_legal})"
+            reg.lc214_cst = "000"
+            reg.lc214_cclasstrib = "000001"
+            reg.lc214_pred = 0.0
+
+        elif ex != "" and reg.lc214_pred > 0:
+            reg.lc214_tipo_regra = "INCONDICIONAL"
+
+    manuais = {
+        (row[0], row[1] or ""): row[2]
+        for row in session.exec(
+            text("SELECT ncm, ex, palavras_chave_varejo FROM ncm_conhecimento_fiscal WHERE palavras_chave_varejo IS NOT NULL AND palavras_chave_varejo <> ''")
+        ).all()
+    }
+    for chave, termos_manuais in manuais.items():
+        if chave in arvore:
+            arvore[chave].palavras_chave_varejo = termos_manuais
+
+    session.exec(delete(NcmConhecimentoFiscal))
+    session.commit()
+
+    itens = list(arvore.values())
+    for i in range(0, len(itens), 1500):
+        session.add_all(itens[i : i + 1500])
+        session.commit()
+
+    return {"total_unificado": len(itens), "posicoes_nesh": len(mapa_nesh), "pareceres_oma": len(mapa_oma)}

@@ -4,7 +4,7 @@ import sqlite3
 import pymysql
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
-
+from backend.config.config import settings
 NS = {'nfe': "http://" + "www.portalfiscal.inf.br" + "/nfe"}
 
 # Configurações MySQL (mesmas do seu .env / database_unificado.py)
@@ -17,8 +17,8 @@ MYSQL_CFG = {
     "charset": "utf8mb4"
 }
 
-SQLITE_PATH = r"D:\cpa\pdv_cpa.db"
-CNPJ_NOSSA_LOJA = "03540677000100"
+SQLITE_PATH = settings.sqlite_file_path
+CNPJ_NOSSA_LOJA = settings.CNPJ_NOSSA_LOJA
 
 def get_text(element, path, default=None):
     if element is None:
