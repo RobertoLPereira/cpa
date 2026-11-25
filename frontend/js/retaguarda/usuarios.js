@@ -115,7 +115,8 @@ export async function abrirFormUsuarios(itemId = null) {
         <div><label style="${estiloLabel}">USUA_CLIENTE</label><input name="usua_cliente" type="number" step="1" value="${reg.usua_cliente ?? 0}"  style="${estiloInput}  text-align:right;" /></div>
         <div><label style="${estiloLabel}">USUA_GRUPO_GERAL</label><input name="usua_grupo_geral" type="text" value="${reg.usua_grupo_geral ?? ''}"  style="${estiloInput} " /></div>
         <div><label style="${estiloLabel}">USUA_GRUPO_PDV</label><input name="usua_grupo_pdv" type="text" value="${reg.usua_grupo_pdv ?? ''}"  style="${estiloInput} " /></div>
-        <div><label style="${estiloLabel}">USUA_SENHA</label><input name="usua_senha" type="text" value="${reg.usua_senha ?? ''}"  style="${estiloInput} " /></div>
+        <div><label style="${estiloLabel}">USUA_SENHA</label><input name="usua_senha" type="text" value="**********"  style="${estiloInput} " /></div>
+        <!--div><label style="${estiloLabel}">USUA_SENHA</label><input name="usua_senha" type="text" value="${reg.usua_senha ?? ''}"  style="${estiloInput} " /></div-->
         <div><label style="${estiloLabel}">DATA_CADASTRO</label><input name="data_cadastro" type="text" value="${reg.data_cadastro ?? ''}"  style="${estiloInput} " /></div>
         <div><label style="${estiloLabel}">ULT_GRAVACAO</label><input name="ult_gravacao" type="text" value="${reg.ult_gravacao ?? ''}"  style="${estiloInput} " /></div>
         <div><label style="${estiloLabel}">LEMBRETE</label><input name="lembrete" type="text" value="${reg.lembrete ?? ''}"  style="${estiloInput} " /></div>

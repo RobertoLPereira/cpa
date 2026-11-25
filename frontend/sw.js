@@ -1,4 +1,4 @@
-const CACHE_NAME = "pdv-modular-v8";
+const CACHE_NAME = "pdv-modular-v20";
 // Adicionamos o icon.png na lista de recursos locais que o navegador vai guardar em cache
 const ASSETS_TO_CACHE = [
     "./",
@@ -11,8 +11,10 @@ const ASSETS_TO_CACHE = [
     "./css/modais.css",
     "./js/main.js",
     "./js/state.js",
+    "./js/retaguarda/ncm-setores.js",
     "./js/api.js",
     "./js/ui/bobina.js",
+    "./js/ui/danfe-nfce.js",
     "./js/ui/modal-universal.js",
     "./js/ui/modal-busca.js",
     "./js/ui/modal-pagamento.js",
@@ -22,6 +24,19 @@ const ASSETS_TO_CACHE = [
     "./js/retaguarda/produtos.js",
     "./js/retaguarda/importa-nfe.js",
     "./js/retaguarda/usuarios.js",
+    "./js/retaguarda/regras-ncm.js",
+    "./js/retaguarda/posicao-caixa.js",
+    "./js/retaguarda/crud-caixa.js",
+    "./js/retaguarda/caderneta-contador.js",
+    "./js/ui/ajuda-sistema.js",
+    "./js/ui/danfe-nfce.js",
+    "./js/retaguarda/cronograma-reforma.js",
+    "./js/retaguarda/cancelamento-nfe.js",
+    "./js/retaguarda/emitente.js",
+    "./js/retaguarda/numeracao-nfe.js",
+    "./js/retaguarda/movimento-periodo.js",
+    "./js/retaguarda/recebimentos-periodo.js",
+    "./js/retaguarda/saneamento-fiscal.js",
     "manifest.json",
     "icone.svg"
 ];

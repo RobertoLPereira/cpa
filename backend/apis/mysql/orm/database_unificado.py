@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 import sys
 import pymysql
@@ -30,7 +29,7 @@ engine_sqlite = create_engine(
     echo=settings.DEBUG
 )
 
-# Alias 'engine' para manter compatibilidade com scripts legados que importam 'engine'
+# Alias para manter compatibilidade com scripts que importam 'engine'
 engine = engine_sqlite
 
 @event.listens_for(engine_sqlite, "connect")
@@ -59,14 +58,24 @@ def get_active_engine():
     return engine_mysql if mysql_online() else engine_sqlite
 
 def inicializar_bancos() -> None:
-    """Cria exclusivamente as tabelas oficiais do PDV no MySQL e no SQLite."""
-    from backend.apis.mysql.orm.models import (
-        Caixa, CaixaMovimento, MovimentacaoPerdasEstoque, AuditoriaProdutosFalhas
-    )
+    """Cria exclusivamente as tabelas oficiais do model_unificado no MySQL e no SQLite."""
     from backend.models.model_unificado import (
-                Emitente, Destinatario, Produto,
-                NfeNumeracao, Nfe, NfeItem, NfeItemImposto, NfePagamento            
-            )
+        Emitente,
+        Destinatario,
+        Produto,
+        NfeNumeracao,
+        Nfe,
+        NfeItem,
+        NfeItemImposto,
+        NfePagamento,
+        Usuario,
+        Suprimento,
+        Sangria,
+        Caixa,
+        CronogramaTransicaoIbsCbs,
+        RecebimentoCaderneta,
+    )
+
     tabelas_oficiais = [
         Emitente.__table__,
         Destinatario.__table__,
@@ -76,7 +85,12 @@ def inicializar_bancos() -> None:
         NfeItem.__table__,
         NfeItemImposto.__table__,
         NfePagamento.__table__,
-        
+        Usuario.__table__,
+        Suprimento.__table__,
+        Sangria.__table__,
+        Caixa.__table__,
+        CronogramaTransicaoIbsCbs.__table__,
+        RecebimentoCaderneta.__table__,
     ]
 
     if mysql_online():
@@ -100,7 +114,7 @@ def inicializar_bancos() -> None:
 
     SQLModel.metadata.create_all(engine_sqlite, tables=tabelas_oficiais)
 
-# Alias para manter compatibilidade caso algum arquivo chame init_db()
+# Alias para manter compatibilidade caso algum script chame init_db()
 init_db = inicializar_bancos
 
 def get_session():

@@ -3,8 +3,10 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
 from sqlmodel import SQLModel, Field, Session, select
 
+from backend.apis.caixa_service import classificar_ncm_lc214
 from backend.apis.mysql.orm.database_unificado import get_session
 from backend.models.produto.produto_model import Produto
 
@@ -113,3 +115,70 @@ def excluir_produto(produto_id: str, session: Session = Depends(get_session)):
     except Exception as e:
         session.rollback()
         raise HTTPException(status_code=500, detail=str(e))
+from pydantic import BaseModel
+
+class RegraNcmInput(BaseModel):
+    ncm_prefixo: str
+    anexo_lc214: str
+    descricao_regra: str
+    ibscbs_cst: str
+    cclasstrib: str
+    perc_reducao: Decimal
+
+@produtos_router.get("/regras-ncm")
+def listar_regras_ncm(session: Session = Depends(get_session)):
+    rows = session.exec(
+        text("SELECT id, ncm_prefixo, anexo_lc214, descricao_regra, ibscbs_cst, cclasstrib, perc_reducao FROM regras_ibscbs_ncm ORDER BY anexo_lc214, ncm_prefixo")
+    ).all()
+    return {
+        "regras": [
+            {
+                "id": r.id,
+                "ncm_prefixo": r.ncm_prefixo,
+                "anexo_lc214": r.anexo_lc214,
+                "descricao_regra": r.descricao_regra,
+                "ibscbs_cst": r.ibscbs_cst,
+                "cclasstrib": r.cclasstrib,
+                "perc_reducao": float(r.perc_reducao)
+            }
+            for r in rows
+        ]
+    }
+
+@produtos_router.post("/regras-ncm")
+def salvar_regra_ncm(dados: RegraNcmInput, session: Session = Depends(get_session)):
+    ncm_p = "".join(filter(str.isdigit, dados.ncm_prefixo))
+    if len(ncm_p) < 4:
+        raise HTTPException(status_code=400, detail="Informe ao menos 4 dígitos para o prefixo NCM.")
+
+    session.exec(
+        text("""
+            INSERT INTO regras_ibscbs_ncm (ncm_prefixo, anexo_lc214, descricao_regra, ibscbs_cst, cclasstrib, perc_reducao)
+            VALUES (:ncm, :anexo, :desc, :cst, :cclass, :pred)
+        """),
+        params={
+            "ncm": ncm_p,
+            "anexo": dados.anexo_lc214.strip().upper(),
+            "desc": dados.descricao_regra.strip(),
+            "cst": dados.ibscbs_cst.strip().zfill(3),
+            "cclass": dados.cclasstrib.strip().zfill(6),
+            "pred": float(dados.perc_reducao)
+        }
+    )
+    session.commit()
+    return {"mensagem": f"Regra NCM {ncm_p} ({dados.anexo_lc214}) salva com sucesso!"}
+
+@produtos_router.post("/regras-ncm/reprocessar-produtos")
+def reprocessar_produtos_existentes(session: Session = Depends(get_session)):
+    """Atualiza CST, cClassTrib e % Redução de todos os produtos já cadastrados conforme regras_ibscbs_ncm."""
+    produtos = session.exec(select(Produto)).all()
+    atualizados = 0
+    for p in produtos:
+        enq = classificar_ncm_lc214(session, p.ncm)
+        p.ibscbs_cst = enq["cst"]
+        p.ibscbs_cclasstrib = enq["cclasstrib"]
+        p.ibscbs_pred = enq["pred"]
+        session.add(p)
+        atualizados += 1
+    session.commit()
+    return {"mensagem": f"{atualizados} produtos reclassificados conforme os Anexos da LC 214/2025."}

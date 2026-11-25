@@ -1,0 +1,111 @@
+# Documentação Técnica — Sistema PDV & Retaguarda Fiscal (Reforma Tributária 2026)
+
+## 1. Visão Geral e Arquitetura
+Sistema de Frente de Caixa (PDV) e Retaguarda Administrativa desenvolvido com foco em operação resiliente (Online/Offline), emissão fiscal (NF-e Modelo 55 e NFC-e Modelo 65) e adequação às regras da Reforma Tributária (LC 214/2025 — IBS/CBS).
+
+- **Backend:** Python 3 + FastAPI + SQLModel + SQLAlchemy + Uvicorn.
+- **Frontend:** HTML5, CSS3, JavaScript ES Modules (Vanilla) + Service Worker (PWA).
+- **Persistência Híbrida (Offline-First):**
+  - **SQLite Local:** Operação contínua no PDV mesmo sem internet (`sincronizado = 0`).
+  - **MySQL Central:** Sincronização automática em segundo plano (`BackgroundTasks`) via `sync_service.py` sempre que o servidor central estiver acessível.
+
+---
+
+## 2. Estrutura de Diretórios
+
+```text
+D:\cpa\
+├── backend\
+│   ├── apis\
+│   │   ├── caixa\
+│   │   │   ├── __init__.py
+│   │   │   ├── notas_routes.py     # Reimpressão, detalhes e transmissão SEFAZ
+│   │   │   ├── sync_service.py     # Sincronização SQLite -> MySQL
+│   │   │   ├── turno_routes.py     # Suprimento, Sangria, Leitura X, Turnos e CRUD Caixa
+│   │   │   └── vendas_routes.py    # Cálculo de cupom, fechamento de venda e Caderneta
+│   │   ├── caixa_routes.py         # Roteador agregador (/api/v1/caixa)
+│   │   ├── caixa_service.py        # Motor fiscal, cálculos IBS/CBS e gravação de venda
+│   │   └── mysql\orm\              # Conexão dupla (SQLite/MySQL) e configurações (.env)
+│   ├── models\
+│   │   └── model_unificado.py      # Modelos SQLModel e Schemas Pydantic
+│   └── suporte\
+│       ├── assinador_sefaz.py      # Assinatura XML-DSig e geração de QR Code NFC-e
+│       ├── gerador_xml.py          # Montagem do XML layout 4.00 (com grupos IBSCBS)
+│       ├── pdv_emissor.py          # Orquestrador de emissão e contingência offline
+│       └── transmissor_sefaz.py    # Comunicação SOAP 1.2 mTLS (Certificado A1)
+└── frontend\ (ou pasta web servida)
+    ├── index.html
+    ├── auth_retaguarda.js          # Tela de login, Ajuda e Drawer lateral da Retaguarda
+    ├── sw.js                       # Cache PWA (atualizar CACHE_NAME a cada deploy)
+    └── js\
+        ├── main.js                 # Orquestrador de eventos e atalhos F1..F12
+        ├── state.js                # Estado global do PDV e formatadores
+        ├── api.js                  # Cliente HTTP centralizado
+        ├── operacoes\
+        │   ├── venda.js            # Fluxo de venda, desconto, acréscimo e preço zerado
+        │   └── gaveta.js           # Abertura/Fechamento às cegas, Suprimento, Sangria, Leitura X
+        ├── ui\
+        │   ├── ajuda-sistema.js    # Manual interativo acessível na tela de Login
+        │   ├── bobina.js           # Renderização do cupom térmico e alertas visuais
+        │   ├── modal-busca.js      # Pesquisa rápida de produtos [F1]
+        │   ├── modal-pagamento.js  # Fechamento de venda [F8], troco e Caderneta (tPag 05)
+        │   ├── modal-reimp.js      # Reimpressão e retransmissão [F7 -> F3]
+        │   └── modal-universal.js  # Modal genérico de entrada de dados e senha gerente
+        └── retaguarda\
+            ├── caderneta-contador.js # Consolidação mensal e exportação CSV para contador
+            ├── crud-caixa.js         # Manutenção administrativa da tabela caixa
+            ├── importa-nfe.js        # Importação de XML de compra
+            ├── posicao-caixa.js      # Painel gerencial de turnos e diferenças de caixa
+            ├── produtos.js           # Cadastro de produtos e tributação
+            └── usuarios.js           # Gestão de operadores e permissões
+```
+
+---
+
+## 3. Principais Tabelas do Banco de Dados
+- **`emitente`:** Dados fiscais da loja (CNPJ, IE, CRT, endereço, `csc_id`, `csc_token`).
+- **`produto`:** Cadastro de mercadorias, estoque, fator de conversão (`-CX`/`-CD`), tributação ICMS/PIS/COFINS e alíquotas IBS/CBS.
+- **`nfe`, `nfe_item`, `nfe_item_imposto`, `nfe_pagamento`:** Cabeçalho, itens, impostos detalhados e formas de pagamento das vendas (incluindo status `CADERNETA` e `CADERNETA_FATURADA`).
+- **`nfe_numeracao`:** Controle sequencial de numeração por modelo (`55`/`65`), série e ambiente (`tpAmb`).
+- **`caixa`:** Controle de turnos (`ABERTO`/`FECHADO`), fundo de troco (`valor_abertura`), sangrias, suprimentos, apuração às cegas (`valor_fechamento`) e quebra (`diferenca`).
+- **`suprimento` / `sangria`:** Movimentações avulsas de numerário autorizadas por supervisor.
+- **`usuarios`:** Operadores do PDV e usuários da Retaguarda com controle de grupo e permissões.
+## 4. Regras de Negócio e Fluxos Operacionais
+
+### 4.1 Controle de Turnos (Abertura e Fechamento às Cegas)
+- **Bloqueio de Venda sem Turno:** O PDV verifica a tabela `caixa` antes de iniciar qualquer venda. Se não houver registro com `status = 'ABERTO'` para o terminal, exige a abertura.
+- **Abertura (`[F7] -> [F5] Abre Caixa`):** Registra o fundo de troco (`valor_abertura`) e altera dinamicamente o botão para **`[F5] Fechar Caixa`**.
+- **Fechamento às Cegas (`[F7] -> [F5] Fechar Caixa`):** O operador informa os valores contados fisicamente por modalidade (*Dinheiro, Fiado/Caderneta, Maquininha Crédito/Débito, Cheques, PIX, Outros*) sem visualizar o esperado previamente. O sistema confronta `Total Informado - (Abertura + Vendas + Suprimentos - Sangrias)`, grava a `diferenca` e imprime o comprovante na bobina.
+
+### 4.2 Produto com Preço Zerado no Cadastro
+- Ao bipar um item cujo preço seja `<= 0,00`, o sistema **não** abre modais bloqueantes.
+- O campo `#txt-preco-unit` recebe destaque visual sutil (âmbar suave), foco automático e máscara de moeda em tempo real.
+- Ao confirmar com **ENTER**, o item entra no cupom com `preco_incluido_manualmente = True`, a venda é recalculada e uma tarefa em segundo plano (`BackgroundTasks`) atualiza o cadastro do produto no SQLite e no MySQL.
+
+### 4.3 Venda na Caderneta (Fiado com Faturamento Mensal pelo Contador)
+- No pagamento (`[F8]`), ao escolher **`05 - Caderneta / Fiado`**, o PDV exige CPF/CNPJ e Nome do cliente.
+- A venda baixa estoque, contabiliza no turno do caixa e imprime comprovante para assinatura na bobina, mas **não transmite à SEFAZ na hora** (`status_sefaz = 'CADERNETA'`).
+- Na Retaguarda (**Relatórios -> Fechamento Caderneta**), o gestor consolida o período por cliente, exporta a planilha **CSV (UTF-8 BOM)** com todos os dados fiscais (NCM, CFOP, CST, ICMS, PIS, COFINS, IBS/CBS) para o contador emitir a NF-e consolidada e baixa o lote como `CADERNETA_FATURADA`.
+
+### 4.4 Regras Fiscais — Reforma Tributária 2026 (LC 214/2025)
+- **Base de Cálculo IBS/CBS:** Deduz tributos "por dentro" (`vProd - ICMS - PIS - COFINS`).
+- **Enquadramento por NCM:** Aplica reduções dos anexos da LC 214/2025 (`regras_ibscbs_ncm`) ou alíquotas padrão de teste 2026 (`IBS UF 0,10%` + `CBS 0,90%`).
+- **Total da Nota (`vNF`):** Conforme Art. 348 §1º, IBS e CBS são destacados de forma informativa e **não somam** ao total cobrado do consumidor em 2026.
+
+---
+
+## 5. Mapa de Endpoints Principais (`/api/v1/caixa`)
+- `POST /calcular-cupom`: Simula itens, calcula tributos e atualiza preços zerados em background.
+- `POST /finalizar-venda`: Grava venda, baixa estoque, transmite à SEFAZ (ou grava `CADERNETA`) e sincroniza.
+- `GET /turno/status/{numero_caixa}` | `POST /turno/abrir` | `POST /turno/fechar-cego`: Gestão completa de turnos.
+- `POST /suprimento` | `POST /sangria` | `GET /leitura-x`: Movimentações de gaveta e relatório parcial.
+- `GET /retaguarda/posicao-caixas` | `GET|POST|PUT|DELETE /crud`: Monitoramento e manutenção administrativa de caixas.
+- `GET /retaguarda/caderneta-contador` | `POST /retaguarda/caderneta-contador/baixar`: Consolidação e baixa mensal da caderneta.
+- `GET /notas-reimpressao` | `GET /notas/{id}/detalhes-reimpressao` | `POST /notas/{id}/transmitir`: Reimpressão e contingência.
+
+---
+
+## 6. Guia Rápido de Manutenção e Deploy
+1. **Atualização de Arquivos Frontend (PWA):** Sempre que alterar qualquer arquivo `.js`, `.css` ou `.html`, incremente a constante `CACHE_NAME` no `sw.js` (ex: `cpa-pdv-cache-v4`) e faça *Unregister* do Service Worker em **F12 → Application → Service Workers** nos terminais.
+2. **Certificado Digital A1:** Configurar `CERTIFICADO_PFX` e `CERTIFICADO_SENHA` no `.env` do backend.
+3. **Série de Homologação vs. Produção:** Recomenda-se utilizar uma série exclusiva de homologação (ex: `serie = 9` ou `900`) para testes em `tpAmb = 2`, preservando a sequência oficial da `serie = 1` em produção.

@@ -45,7 +45,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         <option value="Gerente" data-serie="1">Gerente</option>
         <option value="Admin" data-serie="1">Admin</option>`;
     }
-
+    /* O catch acima deve ficar conforme abaixo depois dos testes. 
+   } catch {
+        infoEl.innerText = "Servidor offline • Modo Contingência Local";
+        infoEl.style.color = "#fbbf24";
+        sel.innerHTML = `<option value="CAIXA-01" data-serie="1">Caixa 01 (Offline)</option>`;
+    }
+    */
     const inpUser = document.getElementById("login-usuario");
     const inpGrupo = document.getElementById("login-grupo");
     const inpSenha = document.getElementById("login-senha");
@@ -80,6 +86,11 @@ function injetarTelaLogin() {
             <button onclick="validarLoginOperador()" style="width:100%;padding:11px;background:#0284c7;color:#fff;border:none;border-radius:6px;font-weight:bold;font-size:14px;cursor:pointer;">
                 EFETUAR LOGIN (ENTER)
             </button>
+            <button type="button" onclick="window.ajudaSistema && window.ajudaSistema.abrir('atalhos')"
+                style="width:100%;margin-top:10px;padding:8px;background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;">
+                ❓ Manual e Atalhos do Sistema (Ajuda)
+            </button>
+
         </div>
     </div>`;
     document.body.insertAdjacentHTML("beforeend", htmlLogin);
@@ -102,18 +113,51 @@ function injetarDrawerRetaguarda() {
             • Produtos &amp; Tributação
             </div>
             <div style="color:#38bdf8;font-weight:bold;margin-top:10px;">🔄 Movimentações</div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Cancelamento de NF-e/NFC-e<br>• Devolução Total da NFe<br></div>
+            <div onclick="window.retCancelamento.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Cancelamento NF-e/NFC-e
+            </div>
+            <div style="padding-left:10px;color:#cbd5e1;">• Devolução Total da NFe<br></div>
             <div onclick="window.retImportaNFe.abrir()" style="cursor:pointer; text-decoration:underline;">
                 • Importa NFe de Compra
             </div>
             <div style="color:#38bdf8;font-weight:bold;margin-top:10px;">📊 Relatórios</div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Movimento no Período<br>• Recebimento no Período</div>
+            <div onclick="window.retMovimento.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Movimento no Período
+            </div>
+            <div onclick="window.retRecebimentos.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Recebimentos Caderneta (Período)
+            </div>
+
             <div style="color:#38bdf8;font-weight:bold;margin-top:10px;">⚙ Administração</div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Dados do Emitente<br></div>
+            <div onclick="window.retCronograma.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Cronograma Reforma (2026–2033)
+            </div>
+            <div onclick="window.retEmitente.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Dados do Emitente
+            </div>
+
             <div onclick="window.retUsuarios.abrirLista()" style="cursor:pointer; text-decoration:underline;">
                 • Usuários
             </div>
-            <div style="padding-left:10px;color:#cbd5e1;">• Posição Caixa<br>• Numeração NF-e/NFC-e</div>            
+            <div onclick="window.retPosicaoCaixa.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Posição Caixa
+            </div>
+            <div onclick="window.crudCaixa.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Cadastro / Turnos de Caixa
+            </div>
+            <div onclick="window.retCaderneta.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Fechamento Caderneta (Contador)
+            </div>
+            <div onclick="window.retNumeracao.abrir()" style="cursor:pointer;text-decoration:underline;">
+                • Numeração NF-e/NFC-e
+            </div>
+            <div onclick="window.retSaneamento.abrir()" style="cursor:pointer;text-decoration:underline;color:#4ade80;font-weight:bold;">
+                • Saneamento Fiscal (Implantação)
+            </div>
+            <div onclick="window.ajudaSistema && window.ajudaSistema.abrir('atalhos')" style="cursor:pointer;text-decoration:underline;color:#38bdf8;margin-top:10px;">
+                ❓ Ajuda / Manual do Sistema
+            </div>
+    
         </div>
     </div>`;
     document.body.insertAdjacentHTML("beforeend", htmlDrawer);
@@ -166,6 +210,7 @@ async function validarLoginOperador() {
             codigo: selTerm.value || "CAIXA-01",
             serie: opt ? opt.getAttribute("data-serie") : "1"
         };
+        window.terminalAtivo = terminalAtivo;
 
         document.getElementById("overlay-login-cpa").style.display = "none";
 

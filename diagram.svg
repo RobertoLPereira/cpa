@@ -1,0 +1,304 @@
+<svg class="light" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 835.5 710" width="835.5" height="710" id="ma8a57e__root" data-diagram-type="ascii">
+  <style data-mercat-style="universal">.mercat text{font-family:'Google Sans',Roboto,Arial,sans-serif;fill:var(--m-text);dominant-baseline:central}.mercat .m-node .m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1.5px}.mercat .m-edge .m-path{fill:none;stroke:var(--m-line);stroke-width:1.5px}.mercat .m-note .m-shape{fill:var(--m-note-fill);stroke:var(--m-note-stroke);stroke-width:1px}.mercat .m-note .m-label{fill:var(--m-note-text)}.mercat .t-label{font-size:13px;font-weight:500}</style>
+  <style data-mercat-style="theme-light">#ma8a57e__root{--m-bg:#ffffff;--m-text:#1f1f1f;--m-line:#545454;--m-node-fill:#f8f9fa;--m-node-stroke:#747775;--m-note-fill:#fef9e7;--m-note-stroke:#f39c12;--m-note-text:#1f1f1f}</style>
+  <style data-mercat-style="theme-dark">#ma8a57e__root.dark{--m-bg:#1f1f1f;--m-text:#e3e3e3;--m-line:#bfbfbf;--m-node-fill:#2d2e30;--m-node-stroke:#8e918f;--m-note-fill:#69550d;--m-note-stroke:#f39c12;--m-note-text:#e3e3e3}</style>
+  <style data-mercat-style="type">#ma8a57e__root .rect-pill,#ma8a57e__root .stadium-pill{fill:var(--m-bg);stroke:var(--m-node-stroke);stroke-width:1.5px}#ma8a57e__root .hex-pill{fill:var(--m-bg);stroke:var(--m-node-stroke);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round}#ma8a57e__root .label-text{fill:var(--m-text);font-size:13px;font-weight:500;white-space:pre}#ma8a57e__root .arrow-line,#ma8a57e__root .bus-line{fill:none;stroke:var(--m-line);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round}#ma8a57e__root .annotation-text{fill:var(--m-text);font-size:12px;font-weight:500;white-space:pre}</style>
+  <style data-mercat-style="diagram">#ma8a57e__root text{font-family:Google Sans Mono, Roboto Mono, monospace}</style>
+  <g class="mercat mercat-ascii">
+    <defs>
+      <marker id="ma8a57e__mk-arrow" refX="9.45" refY="3.4" markerWidth="10.8" markerHeight="6.8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M 0 0 L 10.8 3.4 L 0 6.8 Z" class="m-marker" fill="var(--m-line)" stroke="none"/>
+      </marker>
+    </defs>
+    <g class="m-node shape inner" id="ma8a57e__node__n0" data-role="step">
+      <rect x="15" y="15" width="234" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="132" y="25" class="m-label t-label label-text" text-anchor="middle">Frontend PDV / Reimpressão</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n1" data-role="decision">
+      <polygon points="412.2,69 421.2,59 454.8,59 463.8,69 454.8,79 421.2,79" class="m-shape hex-pill"/>
+      <text x="438" y="69" class="m-label t-label label-text" text-anchor="middle">id</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n2" data-role="step">
+      <rect x="15" y="103" width="166" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="98" y="113" class="m-label t-label label-text" text-anchor="middle">1. caixa_routes.py</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n3" data-role="step">
+      <rect x="15" y="191" width="157.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="93.75" y="201" class="m-label t-label label-text" text-anchor="middle">2. pdv_emissor.py</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n4" data-role="step">
+      <rect x="112.25" y="235" width="82" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="153.25" y="245" class="m-label t-label label-text" text-anchor="middle">Passo A</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n5" data-role="step">
+      <rect x="202" y="235" width="157.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="280.75" y="245" class="m-label t-label label-text" text-anchor="middle">3. gerador_xml.py</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n6" data-role="decision">
+      <polygon points="302,289 311,279 335.5,279 344.5,289 335.5,299 311,299" class="m-shape hex-pill"/>
+      <text x="323.25" y="289" class="m-label t-label label-text" text-anchor="middle">NFe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n7" data-role="decision">
+      <polygon points="344.5,289 353.5,279 403.5,279 412.5,289 403.5,299 353.5,299" class="m-shape hex-pill"/>
+      <text x="378.5" y="289" class="m-label t-label label-text" text-anchor="middle">infNFe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n8" data-role="decision">
+      <polygon points="506.4,289 515.4,279 564.6,279 573.6,289 564.6,299 515.4,299" class="m-shape hex-pill"/>
+      <text x="540" y="289" class="m-label t-label label-text" text-anchor="middle">/NFe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n9" data-role="step">
+      <rect x="116" y="345" width="270" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="251" y="355" class="m-label t-label label-text" text-anchor="middle">Passo B - Apenas Mod 65 Online</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n10" data-role="step">
+      <rect x="397.5" y="345" width="370" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="582.5" y="355" class="m-label t-label label-text" text-anchor="middle">4. assinador_sefaz.py :: gerar_qrcode_nfce</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n11" data-role="decision">
+      <polygon points="234,399 243,389 327,389 336,399 327,409 243,409" class="m-shape hex-pill"/>
+      <text x="285" y="399" class="m-label t-label label-text" text-anchor="middle">infNFeSupl</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n12" data-role="decision">
+      <polygon points="336,399 345,389 395,389 404,399 395,409 345,409" class="m-shape hex-pill"/>
+      <text x="370" y="399" class="m-label t-label label-text" text-anchor="middle">qrCode</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n13" data-role="decision">
+      <polygon points="429.5,399 438.5,389 497,389 506,399 497,409 438.5,409" class="m-shape hex-pill"/>
+      <text x="467.75" y="399" class="m-label t-label label-text" text-anchor="middle">/qrCode</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n14" data-role="decision">
+      <polygon points="506,399 515,389 582,389 591,399 582,409 515,409" class="m-shape hex-pill"/>
+      <text x="548.5" y="399" class="m-label t-label label-text" text-anchor="middle">urlChave</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n15" data-role="decision">
+      <polygon points="616.5,399 625.5,389 701,389 710,399 701,409 625.5,409" class="m-shape hex-pill"/>
+      <text x="663.25" y="399" class="m-label t-label label-text" text-anchor="middle">/urlChave</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n16" data-role="decision">
+      <polygon points="710,399 719,389 811.5,389 820.5,399 811.5,409 719,409" class="m-shape hex-pill"/>
+      <text x="765.25" y="399" class="m-label t-label label-text" text-anchor="middle">/infNFeSupl</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n17" data-role="step">
+      <rect x="112.25" y="455" width="82" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="153.25" y="465" class="m-label t-label label-text" text-anchor="middle">Passo C</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n18" data-role="step">
+      <rect x="202" y="455" width="353" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="378.5" y="465" class="m-label t-label label-text" text-anchor="middle">4. assinador_sefaz.py :: assinar_xml_nfe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n19" data-role="decision">
+      <polygon points="307.75,487 316.75,477 372.25,477 381.25,487 372.25,497 316.75,497" class="m-shape hex-pill"/>
+      <text x="344.5" y="487" class="m-label t-label label-text" text-anchor="middle">infNFe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n20" data-role="step">
+      <rect x="384.25" y="477" width="90.5" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="429.5" y="487" class="m-label t-label label-text" text-anchor="middle">C14N 1.0</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n21" data-role="decision">
+      <polygon points="307.75,509 316.75,499 406.25,499 415.25,509 406.25,519 316.75,519" class="m-shape hex-pill"/>
+      <text x="361.5" y="509" class="m-label t-label label-text" text-anchor="middle">SignedInfo</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n22" data-role="step">
+      <rect x="418.25" y="499" width="90.5" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="463.5" y="509" class="m-label t-label label-text" text-anchor="middle">C14N 1.0</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n23" data-role="decision">
+      <polygon points="244.65,531 253.65,521 341.85,521 350.85,531 341.85,541 253.65,541" class="m-shape hex-pill"/>
+      <text x="297.75" y="531" class="m-label t-label label-text" text-anchor="middle">Signature</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n24" data-role="decision">
+      <polygon points="446.55,531 455.55,521 496.95,521 505.95,531 496.95,541 455.55,541" class="m-shape hex-pill"/>
+      <text x="476.25" y="531" class="m-label t-label label-text" text-anchor="middle">NFe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n25" data-role="decision">
+      <polygon points="551,531 560,521 656,521 665,531 656,541 560,541" class="m-shape hex-pill"/>
+      <text x="608" y="531" class="m-label t-label label-text" text-anchor="middle">infNFeSupl</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n26" data-role="step">
+      <rect x="112.25" y="587" width="82" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="153.25" y="597" class="m-label t-label label-text" text-anchor="middle">Passo D</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n27" data-role="step">
+      <rect x="202" y="587" width="412.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="408.25" y="597" class="m-label t-label label-text" text-anchor="middle">5. transmissor_sefaz.py :: transmitir_nfe_sefaz</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n28" data-role="decision">
+      <polygon points="379.95,619 388.95,609 461.55,609 470.55,619 461.55,629 388.95,629" class="m-shape hex-pill"/>
+      <text x="425.25" y="619" class="m-label t-label label-text" text-anchor="middle">enviNFe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n29" data-role="decision">
+      <polygon points="484.75,619 493.75,609 628.75,609 637.75,619 628.75,629 493.75,629" class="m-shape hex-pill"/>
+      <text x="561.25" y="619" class="m-label t-label label-text" text-anchor="middle">soap12:Envelope</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n30" data-role="decision">
+      <polygon points="194,663 203,653 299,653 308,663 299,673 203,673" class="m-shape hex-pill"/>
+      <text x="251" y="663" class="m-label t-label label-text" text-anchor="middle">retEnviNFe</text>
+    </g>
+    <g class="m-node shape inner" id="ma8a57e__node__n31" data-role="decision">
+      <polygon points="328.95,663 337.95,653 410.55,653 419.55,663 410.55,673 337.95,673" class="m-shape hex-pill"/>
+      <text x="374.25" y="663" class="m-label t-label label-text" text-anchor="middle">protNFe</text>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__n4__0" data-role="connector">
+      <line x1="76.75" y1="245" x2="110.9" y2="245" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__a9__0" data-role="connector">
+      <line x1="161.75" y1="311" x2="181.65" y2="311" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__n9__0" data-role="connector">
+      <line x1="76.75" y1="355" x2="114.65" y2="355" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__a17__0" data-role="connector">
+      <line x1="161.75" y1="421" x2="181.65" y2="421" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__n17__0" data-role="connector">
+      <line x1="76.75" y1="465" x2="110.9" y2="465" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__a18__n18__0" data-role="connector">
+      <line x1="599.5" y1="465" x2="556.35" y2="465" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n20__n18__0" data-role="connector">
+      <line x1="474.75" y1="487" x2="496.15" y2="487" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n22__a22__0" data-role="connector">
+      <line x1="508.75" y1="509" x2="530.15" y2="509" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__a26__0" data-role="connector">
+      <line x1="161.75" y1="553" x2="181.65" y2="553" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__n26__0" data-role="connector">
+      <line x1="76.75" y1="597" x2="110.9" y2="597" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n30__n31__0" data-role="connector">
+      <line x1="308" y1="663" x2="327.6" y2="663" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__pt__a33__0" data-role="connector">
+      <line x1="161.75" y1="685" x2="181.65" y2="685" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n0__n2__0" data-role="connector">
+      <line x1="76.75" y1="35" x2="76.75" y2="101.65" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n2__n3__0" data-role="connector">
+      <line x1="76.75" y1="123" x2="76.75" y2="189.65" class="m-path arrow-line" marker-end="url(#ma8a57e__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n3__pt__0" data-role="connector">
+      <line x1="76.75" y1="211" x2="76.75" y2="597" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n4__pt__0" data-role="connector">
+      <line x1="161.75" y1="255" x2="161.75" y2="311" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n9__pt__0" data-role="connector">
+      <line x1="161.75" y1="365" x2="161.75" y2="421" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n17__pt__0" data-role="connector">
+      <line x1="161.75" y1="487" x2="161.75" y2="553" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__n26__pt__0" data-role="connector">
+      <line x1="161.75" y1="607" x2="161.75" y2="685" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="ma8a57e__edge__a31__a33__0" data-role="connector">
+      <line x1="629.25" y1="652" x2="629.25" y2="674" class="m-path bus-line"/>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a0" data-role="annotation">
+      <text x="89.5" y="69" class="m-label t-label annotation-text" text-anchor="start">POST /finalizar-venda</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a1" data-role="annotation">
+      <text x="285" y="69" class="m-label t-label annotation-text" text-anchor="start">ou</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a2" data-role="annotation">
+      <text x="319" y="69" class="m-label t-label annotation-text" text-anchor="start">POST /notas/</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a3" data-role="annotation">
+      <text x="458" y="69" class="m-label t-label annotation-text" text-anchor="start">/transmitir</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a4" data-role="annotation">
+      <text x="89.5" y="135" class="m-label t-label annotation-text" text-anchor="start">Lê CERTIFICADO_PFX e CERTIFICADO_SENHA (via config.py)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a5" data-role="annotation">
+      <text x="89.5" y="157" class="m-label t-label annotation-text" text-anchor="start">Chama emitir_nota(nfe_id, pfx, senha, session)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a6" data-role="annotation">
+      <text x="174.5" y="267" class="m-label t-label annotation-text" text-anchor="start">Lê nfe, emitente, itens, impostos (IBS/CBS), pagamentos</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a7" data-role="annotation">
+      <text x="174.5" y="289" class="m-label t-label annotation-text" text-anchor="start">Gera XML base:</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a8" data-role="annotation">
+      <text x="415.5" y="289" class="m-label t-label annotation-text" text-anchor="start">...&lt;/infNFe&gt;</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a9" data-role="annotation">
+      <text x="191.5" y="311" class="m-label t-label annotation-text" text-anchor="start">Retorna xml_base (string)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a10" data-role="annotation">
+      <text x="174.5" y="377" class="m-label t-label annotation-text" text-anchor="start">Calcula SHA-1(chNFe</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a11" data-role="annotation">
+      <text x="344.5" y="377" class="m-label t-label annotation-text" text-anchor="start">2</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a12" data-role="annotation">
+      <text x="361.5" y="377" class="m-label t-label annotation-text" text-anchor="start">tpAmb</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a13" data-role="annotation">
+      <text x="412.5" y="377" class="m-label t-label annotation-text" text-anchor="start">idCSC + cscToken)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a14" data-role="annotation">
+      <text x="174.5" y="399" class="m-label t-label annotation-text" text-anchor="start">Injeta</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a15" data-role="annotation">
+      <text x="407" y="399" class="m-label t-label annotation-text" text-anchor="start">...</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a16" data-role="annotation">
+      <text x="594" y="399" class="m-label t-label annotation-text" text-anchor="start">...</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a17" data-role="annotation">
+      <text x="191.5" y="421" class="m-label t-label annotation-text" text-anchor="start">Retorna xml_base_com_qr (string)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a18" data-role="annotation">
+      <text x="608" y="465" class="m-label t-label annotation-text" text-anchor="start">PONTO CRÍTICO (cStat 297)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a19" data-role="annotation">
+      <text x="174.5" y="487" class="m-label t-label annotation-text" text-anchor="start">1. Canonicaliza</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a20" data-role="annotation">
+      <text x="506" y="487" class="m-label t-label annotation-text" text-anchor="start">DigestValue (SHA-1)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a21" data-role="annotation">
+      <text x="174.5" y="509" class="m-label t-label annotation-text" text-anchor="start">2. Canonicaliza</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a22" data-role="annotation">
+      <text x="540" y="509" class="m-label t-label annotation-text" text-anchor="start">SignatureValue (RSA-SHA1)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a23" data-role="annotation">
+      <text x="174.5" y="531" class="m-label t-label annotation-text" text-anchor="start">3. Anexa</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a24" data-role="annotation">
+      <text x="353" y="531" class="m-label t-label annotation-text" text-anchor="start">ao final de</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a25" data-role="annotation">
+      <text x="506" y="531" class="m-label t-label annotation-text" text-anchor="start">(após</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a26" data-role="annotation">
+      <text x="191.5" y="553" class="m-label t-label annotation-text" text-anchor="start">Retorna xml_assinado (string)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a27" data-role="annotation">
+      <text x="174.5" y="619" class="m-label t-label annotation-text" text-anchor="start">Envelopa xml_assinado em</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a28" data-role="annotation">
+      <text x="472" y="619" class="m-label t-label annotation-text" text-anchor="start">+</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a29" data-role="annotation">
+      <text x="174.5" y="641" class="m-label t-label annotation-text" text-anchor="start">Envia POST mTLS (Certificado A1) para SEFAZ-RS</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a30" data-role="annotation">
+      <text x="174.5" y="663" class="m-label t-label annotation-text" text-anchor="start">Lê</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a31" data-role="annotation">
+      <text x="421" y="663" class="m-label t-label annotation-text" text-anchor="start">(cStat 100 = Autorizada</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a32" data-role="annotation">
+      <text x="642" y="663" class="m-label t-label annotation-text" text-anchor="start">297 = Assinatura)</text>
+    </g>
+    <g class="m-node m-note" id="ma8a57e__note__a33" data-role="annotation">
+      <text x="191.5" y="685" class="m-label t-label annotation-text" text-anchor="start">Retorna resultado para pdv_emissor.py atualizar o MySQL</text>
+    </g>
+  </g>
+</svg>

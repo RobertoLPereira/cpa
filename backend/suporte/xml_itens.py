@@ -1,12 +1,23 @@
 import xml.etree.ElementTree as ET
 from backend.suporte.xml_helpers import add_el, fmt_2, fmt_4, fmt_10
 
+def sanitizar_gtin(codigo: str) -> str:
+    """Valida tamanho (8, 12, 13, 14) e dígito verificador GS1; retorna 'SEM GTIN' se inválido."""
+    digs = "".join(filter(str.isdigit, str(codigo or "")))
+    if len(digs) not in (8, 12, 13, 14) or set(digs) == {"0"}:
+        return "SEM GTIN"
+    corpo, dv = digs[:-1], int(digs[-1])
+    soma = sum(int(d) * (3 if i % 2 == 0 else 1) for i, d in enumerate(reversed(corpo)))
+    dv_calc = (10 - (soma % 10)) % 10
+    return digs if dv == dv_calc else "SEM GTIN"
+
 def montar_itens(inf_nfe, itens, modelo, crt='1', tpamb='2'):
     for idx, item in enumerate(itens, start=1):
         det = ET.SubElement(inf_nfe, "det", {"nItem": str(item['nitem'])})
         prod = ET.SubElement(det, "prod")
         add_el(prod, "cProd", item['cprod'])
-        add_el(prod, "cEAN", item['cean'] or "SEM GTIN")
+        cean_limpo = sanitizar_gtin(item.get("cean"))
+        add_el(prod, "cEAN", cean_limpo)
         
         # Regra SEFAZ: Em homologação (tpAmb=2), o 1º item exige este texto literal
         if str(tpamb) == '2' and idx == 1:
@@ -29,7 +40,8 @@ def montar_itens(inf_nfe, itens, modelo, crt='1', tpamb='2'):
             add_el(prod, "vDesc", fmt_2(item['vdesc']))
         if item['voutro'] and float(item['voutro']) > 0:
             add_el(prod, "vOutro", fmt_2(item['voutro']))
-        add_el(prod, "cEANTrib", item['ceantrib'] or "SEM GTIN")
+        cean_trib_limpo = sanitizar_gtin(item.get("ceantrib") or item.get("cean"))
+        add_el(prod, "cEANTrib", cean_trib_limpo)
         add_el(prod, "uTrib", item['utrib'])
         add_el(prod, "qTrib", fmt_4(item['qtrib']))
         add_el(prod, "vUnTrib", fmt_10(item['vuntrib']))
@@ -132,25 +144,47 @@ def montar_impostos_item(det, item, modelo, crt='1'):
     else:
         cofnt = ET.SubElement(cofins, "COFINSNT")
         add_el(cofnt, "CST", cof_cst)
-
-    # 5. IBS / CBS (Reforma Tributária)
+    
+    # 5. IBS / CBS (Reforma Tributária - Suporte a CST 000 e CST 200 com <gRed>)
     if item['ibscbs_cst']:
+        cst_ibs = str(item['ibscbs_cst']).zfill(3)
+        p_red = float(item.get('ibscbs_pred') or 0)
+
         ibscbs = ET.SubElement(imposto, "IBSCBS")
-        add_el(ibscbs, "CST", item['ibscbs_cst'])
-        add_el(ibscbs, "cClassTrib", item['ibscbs_cclasstrib'])
+        add_el(ibscbs, "CST", cst_ibs)
+        add_el(ibscbs, "cClassTrib", str(item['ibscbs_cclasstrib']).zfill(6))
         gibscbs = ET.SubElement(ibscbs, "gIBSCBS")
         add_el(gibscbs, "vBC", fmt_2(item['ibscbs_vbc']))
-        
+
+        # gIBSUF
         gibsuf = ET.SubElement(gibscbs, "gIBSUF")
-        add_el(gibsuf, "pIBSUF", fmt_4(item['ibs_pibsuf']))
+        p_uf = float(item['ibs_pibsuf'] or 0)
+        add_el(gibsuf, "pIBSUF", fmt_4(p_uf))
+        if cst_ibs == '200' and p_red > 0:
+            gred_uf = ET.SubElement(gibsuf, "gRed")
+            add_el(gred_uf, "pRedAliq", fmt_4(p_red))
+            add_el(gred_uf, "pAliqEfet", fmt_4(p_uf * (1 - p_red / 100.0)))
         add_el(gibsuf, "vIBSUF", fmt_2(item['ibs_vibsuf']))
-        
+
+        # gIBSMun
         gibsmun = ET.SubElement(gibscbs, "gIBSMun")
-        add_el(gibsmun, "pIBSMun", fmt_4(item['ibs_pibsmun']))
+        p_mun = float(item['ibs_pibsmun'] or 0)
+        add_el(gibsmun, "pIBSMun", fmt_4(p_mun))
+        if cst_ibs == '200' and p_red > 0:
+            gred_mun = ET.SubElement(gibsmun, "gRed")
+            add_el(gred_mun, "pRedAliq", fmt_4(p_red))
+            add_el(gred_mun, "pAliqEfet", fmt_4(p_mun * (1 - p_red / 100.0)))
         add_el(gibsmun, "vIBSMun", fmt_2(item['ibs_vibsmun']))
-        
+
+
         add_el(gibscbs, "vIBS", fmt_2(item['ibs_vibs']))
-        
+
+        # gCBS
         gcbs = ET.SubElement(gibscbs, "gCBS")
-        add_el(gcbs, "pCBS", fmt_4(item['cbs_pcbs']))
+        p_cbs = float(item['cbs_pcbs'] or 0)
+        add_el(gcbs, "pCBS", fmt_4(p_cbs))
+        if cst_ibs == '200' and p_red > 0:
+            gred_cbs = ET.SubElement(gcbs, "gRed")
+            add_el(gred_cbs, "pRedAliq", fmt_4(p_red))
+            add_el(gred_cbs, "pAliqEfet", fmt_4(p_cbs * (1 - p_red / 100.0)))
         add_el(gcbs, "vCBS", fmt_2(item['cbs_vcbs']))

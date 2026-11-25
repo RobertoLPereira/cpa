@@ -4,6 +4,7 @@
 import { estadoPDV, formatarMoeda, getTerminal } from "../state.js";
 import { pdvAPI } from "../api.js";
 import { focarEAN, imprimirReimpressaoNaBobina } from "./bobina.js";
+import { imprimirDanfeNfce } from "./danfe-nfce.js";
 
 let notasEncontradas = [];
 let indiceNota = -1;
@@ -98,8 +99,11 @@ export async function executarReimpressao(apenasBaixarXml = false, imprimirDiret
     }
 
     fecharModalReimpressao();
-    imprimirReimpressaoNaBobina(dados);
-    if (imprimirDireto) setTimeout(() => window.print(), 150);
+    if (imprimirDireto) {
+      imprimirDanfeNfce(dados);
+    } else {
+      imprimirReimpressaoNaBobina(dados);
+    }
   } catch (e) {
     alert("Falha na reimpressão: " + e.message);
   }

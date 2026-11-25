@@ -35,9 +35,10 @@ export function limparTelaVisual() {
     "------------------------------------------------\n";
 
   atualizarVisoresTotais();
+  desativarModoPrecoManual();
 }
 
-export function renderizarItensBobina(itensAprovados) {
+export function renderizarItensBobina(itensAprovados, resumo = null) {
   let texto =
     "*---------------- Venda Aberta ----------------*\n" +
     "ITEM  QTDE    UNIT    TOTAL DESCRIÇÃO\n" +
@@ -59,6 +60,25 @@ export function renderizarItensBobina(itensAprovados) {
       document.getElementById("txt-total-prod").value = formatarMoeda(item.vProd);
     }
   });
+
+  // Quadro Informativo Reforma Tributária 2026 (Art. 348 §1º LC 214/2025)
+  if (resumo && itensAprovados.length > 0) {
+    const baseIbs = resumo.vBC_IBSCBS_Total ?? resumo.vProd;
+    const vIbs = resumo.vIBS_Total ?? 0;
+    const vCbs = resumo.vCBS_Total ?? 0;
+    const vIbpt = resumo.vTotTrib ?? 0;
+
+    texto +=
+      "------------------------------------------------\n" +
+      `SUBTOTAL A PAGAR : R$ ${formatarMoeda(resumo.vNF).padStart(23, " ")}\n` +
+      "------------------------------------------------\n" +
+      "TRIBUTOS REFORMA 2026 (LC 214/2025 - INFORMATIVO)\n" +
+      `  Base IBS/CBS   : R$ ${formatarMoeda(baseIbs).padStart(23, " ")}\n` +
+      `  IBS (0,1%)     : R$ ${formatarMoeda(vIbs).padStart(23, " ")}\n` +
+      `  CBS (0,9%)     : R$ ${formatarMoeda(vCbs).padStart(23, " ")}\n` +
+      "  * Nao somados ao Total da Nota em 2026\n" +
+      `Val. Aprox. Trib. (IBPT): R$ ${formatarMoeda(vIbpt)}\n`;
+  }
 
   document.getElementById("btn-acrescimo").disabled = itensAprovados.length > 0;
 
@@ -127,7 +147,24 @@ export function imprimirReimpressaoNaBobina({ nota, itens, pagamentos }) {
     "------------------------------------------------\n" +
     `SUBTOTAL R$ : ${formatarMoeda(nota.vprod).padStart(33, " ")}\n` +
     `DESCONTO R$ : ${formatarMoeda(nota.vdesc).padStart(33, " ")}\n` +
-    `TOTAL R$    : ${formatarMoeda(nota.vnf).padStart(33, " ")}\n` +
+    `TOTAL R$    : ${formatarMoeda(nota.vnf).padStart(33, " ")}\n`;
+
+  // Quadro Informativo Reforma Tributária 2026 (Art. 348 §1º LC 214/2025)
+  const baseIbsCbs = Number(nota.vbcibscbs ?? nota.vprod ?? 0);
+  const valIbs = Number(nota.vibs ?? 0);
+  const valCbs = Number(nota.vcbs ?? 0);
+
+  if (baseIbsCbs > 0) {
+    texto +=
+      "------------------------------------------------\n" +
+      "TRIBUTOS REFORMA 2026 (LC 214/2025 - INFORMATIVO)\n" +
+      `  Base IBS/CBS : R$ ${formatarMoeda(baseIbsCbs).padStart(25, " ")}\n` +
+      `  IBS (0,1%)   : R$ ${formatarMoeda(valIbs).padStart(25, " ")}\n` +
+      `  CBS (0,9%)   : R$ ${formatarMoeda(valCbs).padStart(25, " ")}\n` +
+      "  * Nao somados ao Total da Nota em 2026\n";
+  }
+
+  texto +=
     "------------------------------------------------\n" +
     "PAGAMENTOS:\n";
 
@@ -145,4 +182,42 @@ export function imprimirReimpressaoNaBobina({ nota, itens, pagamentos }) {
   const bobina = document.getElementById("bobina-cupom");
   bobina.innerText = texto;
   bobina.scrollTop = 0;
+}
+export function ativarModoPrecoManual(nomeProduto) {
+  const inpPreco = document.getElementById("txt-preco-unit");
+  const inpDesc = document.getElementById("txt-descricao");
+  const inpTotal = document.getElementById("txt-total-prod");
+
+  if (inpDesc) {
+    inpDesc.value = `${nomeProduto} [INFORME O PREÇO UNITÁRIO]`;
+    inpDesc.style.color = "#b45309";
+  }
+  if (inpTotal) inpTotal.value = "0,00";
+
+  if (inpPreco) {
+    inpPreco.readOnly = false;
+    inpPreco.disabled = false;
+    inpPreco.value = "0,00";
+    // Alerta visual sutil (âmbar suave sem modal)
+    inpPreco.style.backgroundColor = "#fef3c7";
+    inpPreco.style.border = "2px solid #f59e0b";
+    inpPreco.style.color = "#92400e";
+    inpPreco.title = "Produto sem preço cadastrado. Digite o valor e pressione ENTER (ESC para cancelar).";
+    inpPreco.focus();
+    inpPreco.select();
+  }
+}
+
+export function desativarModoPrecoManual() {
+  const inpPreco = document.getElementById("txt-preco-unit");
+  const inpDesc = document.getElementById("txt-descricao");
+
+  if (inpDesc) inpDesc.style.color = "";
+  if (inpPreco) {
+    inpPreco.readOnly = true;
+    inpPreco.style.backgroundColor = "";
+    inpPreco.style.border = "";
+    inpPreco.style.color = "";
+    inpPreco.title = "";
+  }
 }

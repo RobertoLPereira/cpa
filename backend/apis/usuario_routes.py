@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlmodel import Session, select
 from backend.apis.mysql.orm.database_unificado import get_session
-from backend.models.model_unificado import Emitente, LoginInput, NfeNumeracao, Produto, Usuario
+from backend.models.model_unificado import Caixa, Emitente, LoginInput, NfeNumeracao, Produto, Usuario
 from backend.apis.mysql.orm.config import settings
 
 usuario_router = APIRouter(prefix="/api/v1/auth", tags=["Autenticação"])
@@ -117,22 +117,47 @@ def autenticar_operador(dados: LoginInput, session: Session = Depends(get_sessio
 
 @usuario_router.get("/config-login")
 def obter_config_login(session: Session = Depends(get_session)):
-    """Retorna a loja na tabela emitente (se inicializada) e os terminais do .env."""
-    emit = session.exec(select(Emitente)).first()
-    total_cx = settings.TOTAL_CAIXAS_LOJA or 5
+    emitente = session.exec(select(Emitente)).first()
+    turnos_abertos = {
+        c.numero_caixa
+        for c in session.exec(select(Caixa).where(Caixa.status == "ABERTO")).all()
+    }
 
-    terminais = [
-        {"codigo": f"CAIXA-{str(i).zfill(2)}", "serie": str(i), "label": f"Caixa {str(i).zfill(2)} (PDV)"}
-        for i in range(1, total_cx + 1)
-    ]
-    terminais.append({"codigo": "RETAGUARDA", "serie": "100", "label": "Terminal Retaguarda / Gerência"})
+    # Busca a série configurada na tabela nfe_numeracao para NFC-e (modelo 65)
+    num_padrao = session.exec(
+        select(NfeNumeracao).where(NfeNumeracao.modelo == "65").order_by(NfeNumeracao.serie.desc())
+    ).first()
+    serie_ativa = str(num_padrao.serie) if num_padrao else "1"
+
+    total_caixas = int(getattr(settings, "TOTAL_CAIXAS_LOJA", 5))
+    terminais = []
+    for num in range(1, total_caixas + 1):
+        cod_term = f"CAIXA-{num:02d}"
+        num_term = session.exec(
+            select(NfeNumeracao).where(
+                NfeNumeracao.terminal_id == cod_term,
+                NfeNumeracao.modelo == "65"
+            )
+        ).first()
+        serie_cx = str(num_term.serie) if num_term else serie_ativa
+        aberto = num in turnos_abertos
+        terminais.append({
+            "codigo": cod_term,
+            "numero_caixa": num,
+            "serie": serie_cx,
+            "aberto": aberto,
+            "label": f"Caixa {num:02d} ({'ABERTO' if aberto else 'Fechado'} • Série {serie_cx})"
+        })
+
+    terminais.append({
+        "codigo": "RETAGUARDA",
+        "numero_caixa": 0,
+        "serie": serie_ativa,
+        "aberto": False,
+        "label": "Retaguarda / Administração"
+    })
 
     return {
-        "inicializado": emit is not None,
-        "emitente": {
-            "id": emit.id,
-            "cnpj": emit.cnpj,
-            "razao": emit.xnome
-        } if emit else None,
+        "emitente": {"razao": emitente.xnome, "cnpj": emitente.cnpj} if emitente else None,
         "terminais": terminais
     }

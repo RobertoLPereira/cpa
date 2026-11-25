@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from backend.suporte.xml_helpers import NS_NFE, add_el, fmt_2, gerar_chave_acesso, montar_cabecalho
 from backend.suporte.xml_itens import montar_itens
 
+
 def montar_rodape(nfe_root, inf_nfe, nfe, dups, pags):
     # Grupo <total>
     total = ET.SubElement(inf_nfe, "total")
@@ -96,7 +97,7 @@ def montar_rodape(nfe_root, inf_nfe, nfe, dups, pags):
         add_el(inf_adic, "infCpl", nfe['infcpl'])
 
     if nfe['modelo'] == '65' and nfe['qrcode']:
-        supl = ET.SubElement(nfe_root, "infNFeSupl")
+        supl = ET.SubElement(nfe_root, f"{{{NS_NFE}}}infNFeSupl")
         add_el(supl, "qrCode", nfe['qrcode'])
         add_el(supl, "urlChave", nfe['urlchave'])
 
@@ -135,9 +136,9 @@ def gerar_xml_nfe(nfe_id: str, session: Session, salvar_arquivo: bool = False) -
 
     ET.register_namespace('', NS_NFE)
     nfe_root = ET.Element(f"{{{NS_NFE}}}NFe")
-    inf_nfe = ET.SubElement(nfe_root, "infNFe", {
-        "Id": f"NFe{chnfe}",
-        "versao": nfe['versao'] or "4.00"
+    inf_nfe = ET.SubElement(nfe_root, f"{{{NS_NFE}}}infNFe", {
+        "versao": nfe['versao'] or "4.00",
+        "Id": f"NFe{chnfe}"
     })
 
     montar_cabecalho(inf_nfe, nfe, emit, dest, cdv)

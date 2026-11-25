@@ -2,9 +2,9 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from typing import List, Optional
-from pydantic import BaseModel
-from sqlalchemy import Column, Numeric, Text, UniqueConstraint
-from sqlmodel import Field, Relationship, SQLModel
+from pydantic import BaseModel, NaiveDatetime
+from sqlalchemy import Column, LargeBinary, Numeric, Text, UniqueConstraint
+from sqlmodel import Field, SQLModel
 
 def gerar_uuid() -> str:
     return str(uuid.uuid4())
@@ -21,12 +21,13 @@ class ItemCarrinhoInput(BaseModel):
     codigo: str
     quantidade: Decimal
     preco_contingencia: Decimal = Decimal("0.00")
+    preco_incluido_manualmente: bool = False
 
 class CarrinhoInput(BaseModel):
     itens_carrinho: List[ItemCarrinhoInput]
 
 class PagamentoInput(BaseModel):
-    tpag: str = "01"          # 01=Dinheiro, 03=Crédito, 04=Débito, 17=PIX
+    tpag: str = "01"
     vpag: Decimal
     vtroco: Decimal = Decimal("0.00")
     tband: Optional[str] = None
@@ -34,12 +35,14 @@ class PagamentoInput(BaseModel):
 
 class FinalizarVendaInput(BaseModel):
     terminal_id: str = "CAIXA-01"
-    modelo: str = "65"        # '65'=NFC-e, '55'=NF-e
+    modelo: str = "65"
     serie: str = "1"
     cpf_cnpj_destinatario: Optional[str] = None
     nome_destinatario: Optional[str] = None
+    desconto_total: Decimal = Decimal("0.00")
     itens_carrinho: List[ItemCarrinhoInput]
     pagamentos: List[PagamentoInput]
+    venda_caderneta: bool = False
 
 # =====================================================================
 # 2. CADASTROS BASE (ESPELHO XML <emit>, <dest>, <prod>)
@@ -100,12 +103,8 @@ class Produto(SQLModel, table=True):
     ceantrib: Optional[str] = Field(default=None, max_length=14)
     utrib: str = Field(default="UN", max_length=6)
     vuntrib: Decimal = Field(sa_column=Column(Numeric(15, 10), nullable=False, default=Decimal("0")))
-    
-    # Estoque e Conversão
     fator_conversao: Decimal = Field(sa_column=Column(Numeric(15, 4), default=Decimal("1.0000")))
     estoque_atual: Decimal = Field(sa_column=Column(Numeric(15, 4), default=Decimal("0.0000")))
-    
-    # Tributação Padrão
     icms_orig: str = Field(default="0", max_length=1)
     icms_cst: str = Field(default="102", max_length=3)
     icms_picms: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0")))
@@ -113,10 +112,9 @@ class Produto(SQLModel, table=True):
     pis_ppis: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0")))
     cofins_cst: str = Field(default="07", max_length=2)
     cofins_pcofins: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0")))
-    
-    # Reforma Tributária (IBS / CBS) & IBPT
     ibscbs_cst: str = Field(default="000", max_length=3)
     ibscbs_cclasstrib: str = Field(default="000001", max_length=6)
+    ibscbs_pred: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.0000")))
     ibs_pibsuf: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.1000")))
     cbs_pcbs: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.9000")))
     ind_monofasico: int = Field(default=0)
@@ -148,7 +146,7 @@ class Nfe(SQLModel, table=True):
     id: str = Field(default_factory=gerar_uuid, primary_key=True, max_length=36)
     emitente_id: str = Field(foreign_key="emitente.id", max_length=36)
     destinatario_id: Optional[str] = Field(default=None, foreign_key="destinatario.id", max_length=36)
-    
+
     status_sefaz: str = Field(default="PENDENTE", max_length=20)
     sincronizado: int = Field(default=0, index=True)
 
@@ -177,7 +175,6 @@ class Nfe(SQLModel, table=True):
     procemi: str = Field(default="0", max_length=1)
     verproc: str = Field(default="PDV_REFORMA_1.0", max_length=20)
 
-    # Totais
     vbc: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
     vicms: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
     vprod: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
@@ -186,7 +183,6 @@ class Nfe(SQLModel, table=True):
     vcofins: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
     vnf: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
 
-    # Totais IBS / CBS
     vbcibscbs: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
     vibsuf: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
     vibsmun: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
@@ -197,7 +193,7 @@ class Nfe(SQLModel, table=True):
     infcpl: Optional[str] = Field(default=None, sa_column=Column(Text))
     qrcode: Optional[str] = Field(default=None, sa_column=Column(Text))
     urlchave: Optional[str] = Field(default=None, max_length=255)
-    cstat: Optional[str] = Field(default=None, max_length=3)
+    cstat: Optional[str] = Field(default=None, max_length=10)
     xmotivo: Optional[str] = Field(default=None, max_length=255)
     nprot: Optional[str] = Field(default=None, max_length=15)
     dhrecbto: Optional[str] = Field(default=None, max_length=25)
@@ -230,7 +226,7 @@ class NfeItemImposto(SQLModel, table=True):
     __tablename__ = "nfe_item_imposto"
     id: str = Field(default_factory=gerar_uuid, primary_key=True, max_length=36)
     nfe_item_id: str = Field(foreign_key="nfe_item.id", unique=True, max_length=36)
-    
+
     icms_orig: str = Field(default="0", max_length=1)
     icms_cst: str = Field(default="102", max_length=3)
     icms_vbc: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
@@ -249,6 +245,7 @@ class NfeItemImposto(SQLModel, table=True):
 
     ibscbs_cst: str = Field(default="000", max_length=3)
     ibscbs_cclasstrib: str = Field(default="000001", max_length=6)
+    ibscbs_pred: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.0000")))
     ibscbs_vbc: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
     ibs_pibsuf: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.0000")))
     ibs_vibsuf: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
@@ -270,8 +267,9 @@ class NfePagamento(SQLModel, table=True):
     cnpj_credenciadora: Optional[str] = Field(default=None, max_length=14)
     tband: Optional[str] = Field(default=None, max_length=2)
     caut: Optional[str] = Field(default=None, max_length=20)
-
-from sqlalchemy import LargeBinary
+# =====================================================================
+# 4. USUÁRIOS, CONTROLE DE TURNOS E MOVIMENTAÇÕES DE CAIXA
+# =====================================================================
 
 class Usuario(SQLModel, table=True):
     __tablename__ = "usuarios"
@@ -282,14 +280,14 @@ class Usuario(SQLModel, table=True):
     usua_grupo_geral: Optional[str] = Field(default=None, max_length=20)
     usua_grupo_pdv: Optional[str] = Field(default=None, max_length=20)
     usua_senha: Optional[str] = Field(default=None, max_length=20)
-    data_cadastro: Optional[datetime] = Field(default_factory=datetime.now)
-    ult_gravacao: Optional[datetime] = Field(default_factory=datetime.now)
+    data_cadastro: Optional[NaiveDatetime] = Field(default_factory=datetime.now)
+    ult_gravacao: Optional[NaiveDatetime] = Field(default_factory=datetime.now)
     lembrete: Optional[str] = Field(default=None, max_length=100)
     dias_validade: Optional[int] = Field(default=None)
-    validade_senha: Optional[datetime] = Field(default=None)
+    validade_senha: Optional[NaiveDatetime] = Field(default=None)
     usua_foto: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary))
     usua_obs: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary))
-    situacao: Optional[str] = Field(default="A", max_length=1) # 'A'=Ativo, 'I'=Inativo
+    situacao: Optional[str] = Field(default="A", max_length=1)
     usua_config1: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary))
     modelonfe: Optional[str] = Field(default="65", max_length=2)
     nivel: Optional[str] = Field(default="1", max_length=1)
@@ -306,7 +304,7 @@ class Suprimento(SQLModel, table=True):
     terminal_id: str = Field(index=True)
     operador: str
     gerente_autorizador: Optional[str] = None
-    data_suprimento: datetime = Field(default_factory=datetime.now)
+    data_suprimento: NaiveDatetime = Field(default_factory=datetime.now)
     valor: Decimal = Field(default=Decimal("0.00"), max_digits=12, decimal_places=2)
 
 class Sangria(SQLModel, table=True):
@@ -315,7 +313,7 @@ class Sangria(SQLModel, table=True):
     terminal_id: str = Field(index=True)
     operador: str
     gerente_autorizador: Optional[str] = None
-    data_sangria: datetime = Field(default_factory=datetime.now)
+    data_sangria: NaiveDatetime = Field(default_factory=datetime.now)
     valor: Decimal = Field(default=Decimal("0.00"), max_digits=12, decimal_places=2)
 
 class MovCaixaPayload(SQLModel):
@@ -323,3 +321,97 @@ class MovCaixaPayload(SQLModel):
     operador: str
     gerente_autorizador: Optional[str] = None
     valor: Decimal
+
+class Caixa(SQLModel, table=True):
+    __tablename__ = "caixa"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    pdv_id: Optional[int] = Field(default=1)
+    numero_caixa: int = Field(index=True)
+    usuario_id: Optional[int] = Field(default=None, index=True)
+    data_abertura: NaiveDatetime = Field(default_factory=datetime.now)
+    data_fechamento: Optional[NaiveDatetime] = Field(default=None)
+    valor_abertura: Decimal = Field(sa_column=Column(Numeric(10, 2), default=Decimal("0.00")))
+    valor_fechamento: Optional[Decimal] = Field(sa_column=Column(Numeric(10, 2), default=None))
+    valor_sangria: Decimal = Field(sa_column=Column(Numeric(10, 2), default=Decimal("0.00")))
+    valor_suprimento: Decimal = Field(sa_column=Column(Numeric(10, 2), default=Decimal("0.00")))
+    diferenca: Optional[Decimal] = Field(sa_column=Column(Numeric(10, 2), default=None))
+    status: str = Field(default="ABERTO", max_length=20)
+    observacao: Optional[str] = Field(default=None, max_length=255)
+    sincronizado: int = Field(default=0, index=True)
+
+class AbrirCaixaInput(BaseModel):
+    numero_caixa: int
+    pdv_id: int = 1
+    usuario_id: Optional[int] = None
+    operador_nome: str = ""
+    valor_abertura: Decimal = Decimal("0.00")
+
+class FecharCaixaCegoInput(BaseModel):
+    numero_caixa: int
+    usuario_id: Optional[int] = None
+    operador_nome: str = ""
+    serie: Optional[str] = None
+    valor_dinheiro: Decimal = Decimal("0.00")
+    valor_fiado: Decimal = Decimal("0.00")
+    valor_maquininha: Decimal = Decimal("0.00")
+    valor_cheque: Decimal = Decimal("0.00")
+    valor_pix: Decimal = Decimal("0.00")
+    valor_outros: Decimal = Decimal("0.00")
+    observacao_extra: Optional[str] = None
+
+class CaixaAdminCreateInput(BaseModel):
+    pdv_id: int = 1
+    numero_caixa: int
+    usuario_id: Optional[int] = None
+    data_abertura: Optional[NaiveDatetime] = None
+    data_fechamento: Optional[NaiveDatetime] = None
+    valor_abertura: Decimal = Decimal("0.00")
+    valor_fechamento: Optional[Decimal] = None
+    valor_sangria: Decimal = Decimal("0.00")
+    valor_suprimento: Decimal = Decimal("0.00")
+    diferenca: Optional[Decimal] = None
+    status: str = "ABERTO"
+    observacao: Optional[str] = None
+
+class CaixaAdminUpdateInput(BaseModel):
+    pdv_id: Optional[int] = None
+    numero_caixa: Optional[int] = None
+    usuario_id: Optional[int] = None
+    data_abertura: Optional[NaiveDatetime] = None
+    data_fechamento: Optional[NaiveDatetime] = None
+    valor_abertura: Optional[Decimal] = None
+    valor_fechamento: Optional[Decimal] = None
+    valor_sangria: Optional[Decimal] = None
+    valor_suprimento: Optional[Decimal] = None
+    diferenca: Optional[Decimal] = None
+    status: Optional[str] = None
+    observacao: Optional[str] = None
+
+# =====================================================================
+# 5. REFORMA TRIBUTÁRIA (2026–2033) & FINANCEIRO CADERNETA
+# =====================================================================
+
+class CronogramaTransicaoIbsCbs(SQLModel, table=True):
+    __tablename__ = "cronograma_transicao_ibscbs"
+    ano: int = Field(primary_key=True)
+    descricao_fase: str = Field(max_length=100)
+    p_ibs_uf_ref: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.1000")))
+    p_ibs_mun_ref: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.0000")))
+    p_cbs_ref: Decimal = Field(sa_column=Column(Numeric(7, 4), default=Decimal("0.9000")))
+    perc_reducao_icms: Decimal = Field(sa_column=Column(Numeric(6, 2), default=Decimal("0.00")))
+    extinguir_pis_cofins: int = Field(default=0)
+    somar_ibscbs_vnf: int = Field(default=0)
+
+class RecebimentoCaderneta(SQLModel, table=True):
+    __tablename__ = "recebimento_caderneta"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    destinatario_id: Optional[str] = Field(default=None, index=True)
+    cliente_doc: str = Field(max_length=14, index=True)
+    cliente_nome: str = Field(max_length=120)
+    data_recebimento: NaiveDatetime = Field(default_factory=datetime.now)
+    forma_pagamento: str = Field(default="01", max_length=2)
+    valor_recebido: Decimal = Field(sa_column=Column(Numeric(12, 2), default=Decimal("0.00")))
+    operador: str = Field(default="OPERADOR", max_length=60)
+    terminal_id: str = Field(default="RETAGUARDA", max_length=30)
+    observacao: Optional[str] = Field(default=None, max_length=255)
+    sincronizado: int = Field(default=0, index=True)

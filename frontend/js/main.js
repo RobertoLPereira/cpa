@@ -7,11 +7,24 @@ import { inicializarModalUniversal, fecharModalUniversal } from "./ui/modal-univ
 import { inicializarModalBusca, abrirModalBusca, fecharModalBusca, consultarProdutos, selecionarLinhaBusca, confirmarProdutoBusca } from "./ui/modal-busca.js";
 import { inicializarModalPagamento, abrirModalPagamento, fecharModalPagamento, adicionarPagamento, removerPagamento, confirmarEncerramentoVenda } from "./ui/modal-pagamento.js";
 import { inicializarModalReimpressao, abrirModalReimpressao, fecharModalReimpressao, carregarNotas, selecionarLinhaReimp, executarReimpressao, transmitirPendente } from "./ui/modal-reimp.js";
-import { iniciarVenda, registrarItem, alterarQuantidade, aplicarAcrescimo, aplicarDesconto, informarCpfNota, cancelarItem, cancelarVenda, limparVendaCompleta } from "./operacoes/venda.js";
-import { toggleMenuAuxiliar, executarSuprimento, executarSangria, emitirLeituraX } from "./operacoes/gaveta.js";
+import { iniciarVenda, registrarItem, alterarQuantidade, aplicarAcrescimo, aplicarDesconto, informarCpfNota, cancelarItem, cancelarVenda, limparVendaCompleta,confirmarPrecoManual, cancelarPrecoManual } from "./operacoes/venda.js";
+import "./retaguarda/posicao-caixa.js";
+import { toggleMenuAuxiliar, executarSuprimento, executarSangria, emitirLeituraX, gerenciarAberturaFechamentoCaixa} from "./operacoes/gaveta.js";
 import "./retaguarda/produtos.js";
 import "./retaguarda/importa-nfe.js";
 import "./retaguarda/usuarios.js";
+import "./retaguarda/posicao-caixa.js";
+import "./retaguarda/crud-caixa.js";
+import "./retaguarda/caderneta-contador.js";
+import "./retaguarda/cronograma-reforma.js";
+import "./retaguarda/cancelamento-nfe.js";
+import "./retaguarda/emitente.js";
+import "./retaguarda/numeracao-nfe.js";
+import "./retaguarda/movimento-periodo.js";
+import "./retaguarda/recebimentos-periodo.js";
+import "./retaguarda/saneamento-fiscal.js";
+import "./ui/ajuda-sistema.js";
+
 
 // Expõe ações para os botões onclick do HTML
 window.pdvUI = {
@@ -50,7 +63,7 @@ window.pdvUI = {
   fecharUniversal: fecharModalUniversal,
   confirmarUniversal: () => fecharModalUniversal(document.getElementById("modal-univ-campo").value),
   abrirCalculadora: () => { toggleMenuAuxiliar(false); alert("Data/Hora: " + new Date().toLocaleString("pt-BR")); },
-  abrirCaixa: () => { toggleMenuAuxiliar(false); alert("Caixa aberto para movimentação."); }
+  abrirCaixa: gerenciarAberturaFechamentoCaixa
 };
 
 // Compatibilidade com auth_retaguarda.js ao fazer logoff
@@ -76,6 +89,37 @@ document.addEventListener("DOMContentLoaded", () => {
       registrarItem();
     }
   });
+  const inpPrecoUnit = document.getElementById("txt-preco-unit");
+  if (inpPrecoUnit) {
+    // Formatação automática de moeda enquanto digita (ex: 1250 -> 12,50)
+    inpPrecoUnit.addEventListener("input", (e) => {
+      if (e.target.readOnly) return;
+      const digitos = e.target.value.replace(/\D/g, "");
+      const centavos = (parseInt(digitos || "0", 10) / 100);
+      e.target.value = centavos.toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      // Atualiza preview do Total do Produto em tempo real
+      const qtdAtual = parseFloat(document.getElementById("input-quantidade").value.replace(",", ".")) || 1;
+      document.getElementById("txt-total-prod").value = (centavos * qtdAtual).toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    });
+
+    // ENTER confirma o preço manual | ESC cancela e volta ao EAN
+    inpPrecoUnit.addEventListener("keydown", (e) => {
+      if (e.target.readOnly) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        confirmarPrecoManual();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        cancelarPrecoManual();
+      }
+    });
+  }
 });
 
 // Atalhos globais do teclado (F1..F12)
@@ -102,7 +146,7 @@ window.addEventListener("keydown", (e) => {
     if (e.key === "F2") { e.preventDefault(); executarSangria(); }
     if (e.key === "F3") { e.preventDefault(); abrirModalReimpressao(); }
     if (e.key === "F4") { e.preventDefault(); window.pdvUI.abrirCalculadora(); }
-    if (e.key === "F5") { e.preventDefault(); window.pdvUI.abrirCaixa(); }
+    if (e.key === "F5") { e.preventDefault(); gerenciarAberturaFechamentoCaixa(); }
     if (e.key === "F6") { e.preventDefault(); emitirLeituraX(); }
     return;
   }

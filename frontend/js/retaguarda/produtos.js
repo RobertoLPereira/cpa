@@ -2,6 +2,7 @@
 // RETAGUARDA/PRODUTOS.JS - CRUD de Produtos & Tributação (ICMS / IBS / CBS)
 // ==========================================================================
 import { formatarMoeda } from "../state.js";
+import { analyzeNcm } from "./ncm-setores.js";
 
 function getApiRetaguarda() {
   return typeof API_URL !== "undefined" ? `${API_URL}/retaguarda/produtos` : "http://localhost:8000/api/v1/retaguarda/produtos";
@@ -159,7 +160,8 @@ export async function abrirFormularioProduto(produtoId = null) {
     icms_orig: "0", icms_cst: "102", icms_picms: "0.00",
     pis_cst: "49", pis_ppis: "0.00", cofins_cst: "49", cofins_pcofins: "0.00",
     ibpt_fed: "0.00", ibpt_est: "0.00",
-    ibscbs_cst: "000", ibscbs_cclasstrib: "", ibs_pibsuf: "0.00", cbs_pcbs: "0.00"
+    ibscbs_cst: "000", ibscbs_cclasstrib: "000001", ibscbs_pred: "0.00",
+    ibs_pibsuf: "0.10", cbs_pcbs: "0.90"
   };
 
   if (produtoId) {
@@ -181,7 +183,6 @@ export async function abrirFormularioProduto(produtoId = null) {
       <button onclick="window.retProdutos.abrirLista()" class="btn-pdv" style="height:32px; padding:0 14px;">← Voltar para Lista</button>
     </div>
 
-    <!-- Botões das 3 Abas -->
     <div style="display:flex; gap:6px; margin-bottom:12px;">
       <button type="button" onclick="window.retProdutos.trocarAba(1)" id="tab-btn-1" class="btn-pdv" style="height:34px; padding:0 16px; background:#ffff99;">1. Dados Gerais &amp; Preço</button>
       <button type="button" onclick="window.retProdutos.trocarAba(2)" id="tab-btn-2" class="btn-pdv" style="height:34px; padding:0 16px;">2. Fiscal (ICMS / PIS / COFINS / IBPT)</button>
@@ -189,7 +190,16 @@ export async function abrirFormularioProduto(produtoId = null) {
     </div>
 
     <form id="form-produto-retaguarda" class="bevel-panel" style="padding:14px;">
-      <!-- ABA 1: DADOS GERAIS -->
+       <!-- Barra de Referência do Produto (visível nas Abas 2 e 3) -->
+      <div id="barra-ref-produto" class="hidden" style="background:#1e293b; color:#f8fafc; padding:8px 12px; border-radius:5px; margin-bottom:12px; border-left:4px solid #38bdf8; font-size:12px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <span style="color:#94a3b8; font-size:10px; text-transform:uppercase;">Produto em edição:</span><br>
+          <strong id="lbl-ref-cprod" style="color:#38bdf8;">${p.cprod || "NOVO"}</strong> &mdash;
+          <strong id="lbl-ref-xprod" style="color:#ffffff;">${p.xprod || "(Sem descrição informada)"}</strong>
+        </div>
+        <span style="font-size:11px; color:#cbd5e1;">Preço: <strong id="lbl-ref-preco" style="color:#4ade80;">R$ ${formatarMoeda(p.vuncom || 0)}</strong></span>
+      </div>
+      <!-- ABA 1 -->
       <div id="tab-pane-1" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
         <div><label style="${estiloLabel}">Código Interno (cProd)*</label><input name="cprod" value="${p.cprod || ""}" required style="${estiloInput} background:#ffff99;" /></div>
         <div><label style="${estiloLabel}">Código Barras (cEAN)</label><input name="cean" value="${p.cean || ""}" style="${estiloInput}" /></div>
@@ -205,12 +215,14 @@ export async function abrirFormularioProduto(produtoId = null) {
         <div style="grid-column:span 2;"><label style="${estiloLabel}">EAN Tributável (cEANTrib)</label><input name="ceantrib" value="${p.ceantrib || ""}" style="${estiloInput}" /></div>
       </div>
 
-      <!-- ABA 2: FISCAL ATUAL -->
+      <!-- ABA 2 -->
       <div id="tab-pane-2" class="hidden" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
-        <div><label style="${estiloLabel}">NCM (8 dígitos)*</label><input name="ncm" maxlength="8" value="${p.ncm || ""}" required style="${estiloInput} background:#ffff99;" /></div>
+        <div><label style="${estiloLabel}">NCM (8 dígitos)*</label><input id="inp-prod-ncm" name="ncm" maxlength="8" value="${p.ncm || ""}" required style="${estiloInput} background:#ffff99;" /></div>
         <div><label style="${estiloLabel}">CEST</label><input name="cest" maxlength="7" value="${p.cest || ""}" style="${estiloInput}" /></div>
         <div><label style="${estiloLabel}">CFOP Padrão*</label><input name="cfop_padrao" maxlength="4" value="${p.cfop_padrao || "5102"}" required style="${estiloInput} background:#ffff99;" /></div>
         <div><label style="${estiloLabel}">Cód. Benefício (cBenef)</label><input name="cbenef" value="${p.cbenef || ""}" style="${estiloInput}" /></div>
+
+        <div id="box-analise-ncm" style="grid-column:span 4; display:none; padding:10px 12px; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:6px; font-size:12px;"></div>
 
         <div><label style="${estiloLabel}">Origem (icms_orig)</label><input name="icms_orig" maxlength="1" value="${p.icms_orig || "0"}" style="${estiloInput}" /></div>
         <div><label style="${estiloLabel}">CST / CSOSN ICMS</label><input name="icms_cst" maxlength="3" value="${p.icms_cst || "102"}" style="${estiloInput}" /></div>
@@ -232,10 +244,11 @@ export async function abrirFormularioProduto(produtoId = null) {
         <div><label style="${estiloLabel}">IBPT Estadual (%)</label><input name="ibpt_est" type="number" step="0.01" value="${Number(p.ibpt_est || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
       </div>
 
-      <!-- ABA 3: REFORMA TRIBUTÁRIA (IBS / CBS) -->
-      <div id="tab-pane-3" class="hidden" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
-        <div><label style="${estiloLabel}">CST IBS/CBS (ibscbs_cst)</label><input name="ibscbs_cst" maxlength="3" value="${p.ibscbs_cst || ""}" style="${estiloInput} background:#ffff99;" /></div>
-        <div><label style="${estiloLabel}">Class. Tributária (cClassTrib)</label><input name="ibscbs_cclasstrib" maxlength="6" value="${p.ibscbs_cclasstrib || ""}" style="${estiloInput}" /></div>
+      <!-- ABA 3 -->
+      <div id="tab-pane-3" class="hidden" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:12px;">
+        <div><label style="${estiloLabel}">CST IBS/CBS (ibscbs_cst)</label><input name="ibscbs_cst" maxlength="3" value="${p.ibscbs_cst || "000"}" style="${estiloInput} background:#ffff99;" /></div>
+        <div><label style="${estiloLabel}">Class. Tributária (cClassTrib)</label><input name="ibscbs_cclasstrib" maxlength="6" value="${p.ibscbs_cclasstrib || "000001"}" style="${estiloInput}" /></div>
+        <div><label style="${estiloLabel}">Redução Alíquota (%)</label><input name="ibscbs_pred" type="number" step="0.01" value="${Number(p.ibscbs_pred || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
         <div><label style="${estiloLabel}">Alíquota IBS UF (%)</label><input name="ibs_pibsuf" type="number" step="0.01" value="${Number(p.ibs_pibsuf || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
         <div><label style="${estiloLabel}">Alíquota CBS (%)</label><input name="cbs_pcbs" type="number" step="0.01" value="${Number(p.cbs_pcbs || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
       </div>
@@ -246,10 +259,60 @@ export async function abrirFormularioProduto(produtoId = null) {
       </div>
     </form>
   `;
-
   trocarAbaProduto(1);
 
-  document.getElementById("form-produto-retaguarda").addEventListener("submit", async (e) => {
+  const formEl = document.getElementById("form-produto-retaguarda");
+  const inpNcm = document.getElementById("inp-prod-ncm");
+  const boxAnalise = document.getElementById("box-analise-ncm");
+
+  const atualizarDiagnosticoNcm = () => {
+    const res = analyzeNcm(inpNcm.value);
+    if (!res || !res.sector) {
+      boxAnalise.style.display = "none";
+      return;
+    }
+    const sf = res.sugestaoFiscal;
+    const alertaExcecao = res.caiuExcecaoAnexo1
+      ? `<div style="color:#fbbf24;margin-top:4px;">⚠️ <b>Exceção do Anexo I:</b> Este NCM não possui alíquota zero (enquadra-se na redução de 60%).</div>`
+      : (res.sector.alertaFiscal ? `<div style="color:#fbbf24;margin-top:4px;">⚠️ ${res.sector.alertaFiscal}</div>` : "");
+
+    boxAnalise.style.display = "block";
+    boxAnalise.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div>
+          <span style="color:#94a3b8;">Setor:</span> <b style="color:#fff;">${res.sector.setor}</b>
+          ${res.digits.length === 8
+            ? ` &bull; <b style="color:${sf.corBadge};">${sf.enquadramento}</b> (CST ${sf.cst} / ${sf.cClassTrib})`
+            : ` <span style="color:#64748b;">(digite os 8 dígitos para sugestão fiscal completa)</span>`}
+        </div>
+        ${res.digits.length === 8
+          ? `<button type="button" id="btn-aplicar-sug-ncm" style="padding:4px 10px; background:#16a34a; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold;">✨ Aplicar Enquadramento LC 214/2025</button>`
+          : ""}
+      </div>
+      <div style="color:#cbd5e1; margin-top:4px; font-size:11px;">${res.sector.cestaBasicaResumo}</div>
+      ${alertaExcecao}
+    `;
+
+    const btnAplicar = document.getElementById("btn-aplicar-sug-ncm");
+    if (btnAplicar) {
+      btnAplicar.onclick = () => {
+        formEl.querySelector('[name="ibscbs_cst"]').value = sf.cst;
+        formEl.querySelector('[name="ibscbs_cclasstrib"]').value = sf.cClassTrib;
+        formEl.querySelector('[name="ibscbs_pred"]').value = Number(sf.pRedAliq).toFixed(2);
+        formEl.querySelector('[name="ind_monofasico"]').value = String(sf.indMonofasico);
+        if (sf.indMonofasico === 1) {
+          formEl.querySelector('[name="ibs_pibsuf"]').value = "0.00";
+          formEl.querySelector('[name="cbs_pcbs"]').value = "0.00";
+        }
+        alert(`Enquadramento aplicado na Aba 3!\n• CST: ${sf.cst}\n• cClassTrib: ${sf.cClassTrib}\n• Redução: ${sf.pRedAliq}%`);
+      };
+    }
+  };
+
+  inpNcm.addEventListener("input", atualizarDiagnosticoNcm);
+  if (inpNcm.value) atualizarDiagnosticoNcm();
+
+  formEl.addEventListener("submit", async (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
     const payload = Object.fromEntries(formData.entries());
@@ -271,16 +334,33 @@ export async function abrirFormularioProduto(produtoId = null) {
     } catch (err) {
       alert("Erro ao salvar: " + err.message);
     }
-});
+  });
 }
+
 export function trocarAbaProduto(numAba) {
-    [1, 2, 3].forEach((n) => {
+  [1, 2, 3].forEach((n) => {
     const pane = document.getElementById(`tab-pane-${n}`);
     const btn = document.getElementById(`tab-btn-${n}`);
     if (pane) pane.classList.toggle("hidden", n !== numAba);
     if (btn) btn.style.background = n === numAba ? "#ffff99" : "";
   });
+
+  const barraRef = document.getElementById("barra-ref-produto");
+  if (barraRef) {
+    barraRef.classList.toggle("hidden", numAba === 1);
+    if (numAba !== 1) {
+      const formEl = document.getElementById("form-produto-retaguarda");
+      const cod = formEl?.querySelector('[name="cprod"]')?.value.trim() || "NOVO";
+      const desc = formEl?.querySelector('[name="xprod"]')?.value.trim().toUpperCase() || "(Sem descrição informada)";
+      const preco = parseFloat(formEl?.querySelector('[name="vuncom"]')?.value || "0") || 0;
+
+      document.getElementById("lbl-ref-cprod").innerText = cod;
+      document.getElementById("lbl-ref-xprod").innerText = desc;
+      document.getElementById("lbl-ref-preco").innerText = `R$ ${formatarMoeda(preco)}`;
+    }
+  }
 }
+
 // Expõe no escopo global para os botões e o menu lateral da Retaguarda
 window.retProdutos = {
     abrirLista: abrirCadastroProdutos,

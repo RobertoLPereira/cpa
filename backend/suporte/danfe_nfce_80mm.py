@@ -5,7 +5,7 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 
-NS = {'nfe': 'http://portalfiscal.inf.br'}
+NS = {'nfe': "http://" + "www.portalfiscal.inf.br" + "/nfe"}
 
 PAGAMENTOS_DESC = {
     '01': 'Dinheiro',
@@ -64,6 +64,7 @@ def gerar_danfe_nfce_80mm(xml_str, arquivo_saida="danfe_nfce.pdf"):
     dest = inf_nfe.find('nfe:dest', NS)
     itens = inf_nfe.findall('nfe:det', NS)
     tot = inf_nfe.find('.//nfe:total/nfe:ICMSTot', NS)
+    ibscbs_tot = inf_nfe.find('.//nfe:total/nfe:IBSCBSTot', NS)
     pags = inf_nfe.findall('.//nfe:pag/nfe:detPag', NS)
     v_troco = _txt(inf_nfe, './/nfe:pag/nfe:vTroco', '0.00')
     
@@ -74,8 +75,9 @@ def gerar_danfe_nfce_80mm(xml_str, arquivo_saida="danfe_nfce.pdf"):
     tpemis = _txt(ide, 'nfe:tpEmis', '1')
     tpamb = _txt(ide, 'nfe:tpAmb', '1')
 
-    # Calcula altura dinâmica do papel (Base 155mm + 8mm por item + extra se contingência)
-    altura_mm = 160 + (len(itens) * 8) + (25 if tpemis == '9' else 0)
+    # Calcula altura dinâmica do papel (Base 185mm + 8mm por item + extra se contingência)
+    altura_mm = 185 + (len(itens) * 8) + (25 if tpemis == '9' else 0)
+
     largura_mm = 80
 
     c = canvas.Canvas(arquivo_saida, pagesize=(largura_mm * mm, altura_mm * mm))
@@ -158,6 +160,21 @@ def gerar_danfe_nfce_80mm(xml_str, arquivo_saida="danfe_nfce.pdf"):
 
     if float(v_troco) > 0:
         _linha_valor("Troco", v_troco)
+
+     # Quadro informativo Reforma Tributária 2026 (Art. 348 §1º LC 214/2025)
+    if ibscbs_tot is not None:
+        v_bc_ibs = float(_txt(ibscbs_tot, 'nfe:vBCIBSCBS', '0'))
+        v_ibs = float(_txt(ibscbs_tot, 'nfe:gIBS/nfe:vIBS', '0'))
+        v_cbs = float(_txt(ibscbs_tot, 'nfe:gCBS/nfe:vCBS', '0'))
+        if v_bc_ibs > 0:
+            y -= 2
+            y = _draw_center(c, y, "Tributos Reforma 2026 (LC 214/2025 - Informativo)", "Helvetica-Bold", 6)
+            y = _draw_center(
+                c, y,
+                f"Base: R$ {v_bc_ibs:.2f} | IBS: R$ {v_ibs:.2f} | CBS: R$ {v_cbs:.2f}",
+                "Helvetica", 6
+            )
+            y = _draw_center(c, y, "*Valores nao somados ao Total da Nota em 2026", "Helvetica", 5.5)
 
     y = _draw_line(c, y)
 

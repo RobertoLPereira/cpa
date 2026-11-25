@@ -7,7 +7,7 @@ export const NOMES_FORMA_PGTO = {
   "02": "02 - CHEQUE",
   "03": "03 - CARTÃO DE CRÉDITO",
   "04": "04 - CARTÃO DE DÉBITO",
-  "05": "05 - CRÉDITO LOJA",
+  "05": "05 - Caderneta / Fiado",
   "17": "17 - PIX",
   "99": "99 - OUTROS"
 };
