@@ -52,6 +52,12 @@ jobs:
             --hidden-import="lxml._elementpath" ^
             --hidden-import="sqlite3" ^
             --hidden-import="sqlmodel" ^
+            --collect-data="signxml" ^
+            --collect-data="certifi" ^
+            --collect-data="brazilfiscalreport" ^
+            --collect-submodules="reportlab" ^
+            --collect-submodules="pydantic_settings" ^
+            --hidden-import="multipart" ^
             run_server.py
 
       - name: Disponibilizar pacote nos Artifacts
