@@ -45,7 +45,7 @@ const MENU_DOMINIOS = [
       { label: "• Numeração NF-e / NFC-e & Séries", acao: "window.retNumeracaoNFe.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN"] },
     ],
   },
-  {
+    {
     titulo: "🛠️ Suporte de TI & Implantação",
     perfis: ["SUPORTE", "GERENTE", "ADMIN"],
     itens: [
@@ -56,6 +56,8 @@ const MENU_DOMINIOS = [
       { label: "• Importar TIPI / IBPT", acao: "window.retSaneamento.abrir('importar_tipi')", perfis: ["SUPORTE"] },
       { label: "• Importar CCLASStRIB (CSV)", acao: "window.retSaneamento.abrir('importar_svrs')", perfis: ["SUPORTE"] },
       { label: "🔄 Sincronizar Bancos (MySQL ↔ SQLite)", acao: "window.retImportaNFeCompra.sincronizarAgora()", perfis: ["SUPORTE"] },
+      { label: "↻ Reiniciar Servidor PDV", acao: "window.controlarServidorPdv('reiniciar')", perfis: ["SUPORTE", "GERENTE", "ADMIN"] },
+      { label: "⏻ Encerrar Servidor PDV", acao: "window.controlarServidorPdv('encerrar')", perfis: ["SUPORTE", "GERENTE", "ADMIN"] },
     ],
   },
 ];

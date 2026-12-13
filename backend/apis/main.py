@@ -1,12 +1,16 @@
-import sys
+import os
+import signal
+import threading
 import time
+import subprocess
+import sys
 import webbrowser
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
 from typing import List, Optional
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException,APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -85,6 +89,50 @@ class ItemMMySQL(BaseModel):
     estoque_atual: Decimal
     cean: Optional[str] = None
 
+@app.post("/api/v1/sistema/encerrar-servidor", tags=["4. Suporte TI & Setup"])
+def encerrar_servidor_pdv():
+    def _desligar():
+        time.sleep(0.8)
+        os.kill(os.getpid(), signal.SIGTERM)
+    threading.Thread(target=_desligar, daemon=True).start()
+    return {"status": "OK", "mensagem": "Servidor encerrado com segurança."}
+class ControleServidorInput(BaseModel):
+    acao: str = "reiniciar"  # "encerrar" ou "reiniciar"
+
+@app.post("/api/v1/sistema/controle-servidor", tags=["4. Suporte TI & Setup"])
+def controlar_servidor_pdv(dados: ControleServidorInput):
+    """Encerra ou reinicia o executável PDV_CPA_Server.exe de forma limpa."""
+    acao = (dados.acao or "").strip().lower()
+    if acao not in ("encerrar", "reiniciar"):
+        raise HTTPException(status_code=400, detail="Ação inválida. Use 'encerrar' ou 'reiniciar'.")
+
+    def _executar_acao():
+        time.sleep(0.8)  # Aguarda o envio da resposta HTTP para o navegador
+        if acao == "reiniciar":
+            if getattr(sys, "frozen", False):
+                # Reabre o próprio PDV_CPA_Server.exe sem janela de console
+                creationflags = subprocess.DETACHED_PROCESS if os.name == "nt" else 0
+                subprocess.Popen(
+                    [sys.executable, *sys.argv[1:]],
+                    cwd=str(APP_ROOT),
+                    creationflags=creationflags,
+                    close_fds=True,
+                )
+            else:
+                # Em modo desenvolvimento (.py), relança o run_server.py
+                subprocess.Popen([sys.executable, *sys.argv], close_fds=True)
+
+        # Encerra o processo atual de forma limpa (consolida o SQLite -wal)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    threading.Thread(target=_executar_acao, daemon=True).start()
+
+    msg = (
+        "Servidor reiniciando! Aguarde 3 segundos e recarregue a página."
+        if acao == "reiniciar"
+        else "Servidor encerrado com segurança. Você já pode fechar esta aba."
+    )
+    return {"status": "OK", "acao": acao, "mensagem": msg}
 
 @app.post("/api/v1/retaguarda/produtos/importar-lote", tags=["4. Suporte TI & Setup"])
 def importar_lote_mysql_json(produtos: List[ItemMMySQL], session: Session = Depends(get_session)):

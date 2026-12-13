@@ -22,6 +22,42 @@ window.fetch = function (input, init) {
     }
     return _fetchOriginal(input, init);
 };
+window.controlarServidorPdv = async function (acao = "reiniciar") {
+  const isReiniciar = acao === "reiniciar";
+  const textoConfirm = isReiniciar
+    ? "Deseja REINICIAR o servidor do PDV agora?\n(Use isso após alterar o .env ou parâmetros de rede)"
+    : "Deseja ENCERRAR o servidor do PDV agora?\n(O sistema ficará offline até você abrir o PDV_CPA_Server.exe novamente)";
+
+  if (!confirm(textoConfirm)) return;
+
+  try {
+    const resp = await fetch(`${window.API_URL}/sistema/controle-servidor`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acao }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || "Falha ao enviar comando ao servidor.");
+
+    if (isReiniciar) {
+      alert(data.mensagem);
+      // Aguarda 3.5 segundos para o novo processo subir e recarrega a interface
+      setTimeout(() => {
+        window.location.reload();
+      }, 3500);
+    } else {
+      document.body.innerHTML = `
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; background:#0f172a; color:#f8fafc; font-family:sans-serif; text-align:center; padding:20px;">
+          <h2 style="color:#38bdf8; margin-bottom:8px;">Servidor PDV Encerrado</h2>
+          <p style="color:#cbd5e1; max-width:420px;">O processo foi finalizado com segurança e o banco de dados local foi salvo.</p>
+          <p style="color:#94a3b8; font-size:13px; margin-top:16px;">Para voltar a operar, abra novamente o <b>PDV_CPA_Server.exe</b>.</p>
+        </div>
+      `;
+    }
+  } catch (err) {
+    alert("Erro ao controlar servidor: " + err.message);
+  }
+};
 
 document.addEventListener("DOMContentLoaded", async () => {
     injetarTelaLogin();

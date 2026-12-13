@@ -60,9 +60,21 @@ def montar_cabecalho(inf_nfe, nfe, emit, dest, cdv):
     add_el(ide, "cMunFG", nfe['cmunfg'])
     add_el(ide, "tpImp", nfe['tpimp'])
     add_el(ide, "tpEmis", nfe['tpemis'])
-    if nfe['tpemis'] == '9':
-        add_el(ide, "dhCont", nfe['dhcont'])
-        add_el(ide, "xJust", nfe['xjust'])
+    if str(nfe.get('tpemis')) == '9':
+        dh_cont = str(nfe.get('dhcont') or nfe.get('dhemi') or '').strip().replace(' ', 'T')
+        # Remove microssegundos se existirem (ex: 2026-12-13T15:23:58.123456-03:00 -> 2026-12-13T15:23:58-03:00)
+        if '.' in dh_cont:
+            base_dt, resto = dh_cont.split('.', 1)
+            idx_fuso = next((i for i, ch in enumerate(resto) if ch in ('-', '+')), -1)
+            fuso = resto[idx_fuso:] if idx_fuso != -1 else '-03:00'
+            dh_cont = f"{base_dt}{fuso}"
+        # Garante fuso horário caso a data venha sem offset
+        if len(dh_cont) == 19:
+            dh_cont = f"{dh_cont}-03:00"
+
+        x_just = str(nfe.get('xjust') or 'Falha de comunicacao com a SEFAZ no momento da venda no PDV').strip()[:255]
+        add_el(ide, "dhCont", dh_cont)
+        add_el(ide, "xJust", x_just)
     add_el(ide, "cDV", cdv)
     add_el(ide, "tpAmb", nfe['tpamb'])
     add_el(ide, "finNFe", nfe['finnfe'])
