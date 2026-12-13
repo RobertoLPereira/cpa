@@ -44,7 +44,7 @@ def gerar_chave_acesso(nfe, emit):
     return chave_43 + cdv, cdv
 
 def montar_cabecalho(inf_nfe, nfe, emit, dest, cdv):
-    # Grupo <ide>
+    # Grupo <ide> (Ordem estrita do XSD 4.00 da SEFAZ)
     ide = ET.SubElement(inf_nfe, "ide")
     add_el(ide, "cUF", nfe['cuf'])
     add_el(ide, "cNF", str(nfe['cnf']).zfill(8))
@@ -60,21 +60,6 @@ def montar_cabecalho(inf_nfe, nfe, emit, dest, cdv):
     add_el(ide, "cMunFG", nfe['cmunfg'])
     add_el(ide, "tpImp", nfe['tpimp'])
     add_el(ide, "tpEmis", nfe['tpemis'])
-    if str(nfe.get('tpemis')) == '9':
-        dh_cont = str(nfe.get('dhcont') or nfe.get('dhemi') or '').strip().replace(' ', 'T')
-        # Remove microssegundos se existirem (ex: 2026-12-13T15:23:58.123456-03:00 -> 2026-12-13T15:23:58-03:00)
-        if '.' in dh_cont:
-            base_dt, resto = dh_cont.split('.', 1)
-            idx_fuso = next((i for i, ch in enumerate(resto) if ch in ('-', '+')), -1)
-            fuso = resto[idx_fuso:] if idx_fuso != -1 else '-03:00'
-            dh_cont = f"{base_dt}{fuso}"
-        # Garante fuso horário caso a data venha sem offset
-        if len(dh_cont) == 19:
-            dh_cont = f"{dh_cont}-03:00"
-
-        x_just = str(nfe.get('xjust') or 'Falha de comunicacao com a SEFAZ no momento da venda no PDV').strip()[:255]
-        add_el(ide, "dhCont", dh_cont)
-        add_el(ide, "xJust", x_just)
     add_el(ide, "cDV", cdv)
     add_el(ide, "tpAmb", nfe['tpamb'])
     add_el(ide, "finNFe", nfe['finnfe'])
@@ -82,6 +67,19 @@ def montar_cabecalho(inf_nfe, nfe, emit, dest, cdv):
     add_el(ide, "indPres", nfe['indpres'])
     add_el(ide, "procEmi", nfe['procemi'] or "0")
     add_el(ide, "verProc", nfe['verproc'] or "PDV_PYTHON_1.0")
+    if str(nfe.get('tpemis')) == '9':
+        dh_cont = str(nfe.get('dhcont') or nfe.get('dhemi') or '').strip().replace(' ', 'T')
+        if '.' in dh_cont:
+            base_dt, resto = dh_cont.split('.', 1)
+            idx_fuso = next((i for i, ch in enumerate(resto) if ch in ('-', '+')), -1)
+            fuso = resto[idx_fuso:] if idx_fuso != -1 else '-03:00'
+            dh_cont = f"{base_dt}{fuso}"
+        if len(dh_cont) == 19:
+            dh_cont = f"{dh_cont}-03:00"
+
+        x_just = str(nfe.get('xjust') or 'Falha de comunicacao com a SEFAZ no momento da venda no PDV').strip()[:255]
+        add_el(ide, "dhCont", dh_cont)
+        add_el(ide, "xJust", x_just)
 
     # Grupo <emit>
     el_emit = ET.SubElement(inf_nfe, "emit")

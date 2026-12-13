@@ -156,7 +156,8 @@ def emitir_nota(nfe_id: str, caminho_pfx: str, senha_pfx: str, session: Session)
             f"<urlChave>{url_chave}</urlChave>"
             f"</infNFeSupl>"
         )
-        xml_final_cont = xml_ass_cont.replace("<Signature", f"{inf_supl_str}<Signature", 1)
+        # Usa anexar_qrcode_no_xml (lxml) em vez de .replace("<Signature") porque o signxml usa prefixo <ds:Signature>
+        xml_final_cont = anexar_qrcode_no_xml(xml_ass_cont, url_qr, url_chave)
 
         session.exec(
             text("""

@@ -10,9 +10,8 @@ from backend.config.config import settings
 from backend.suporte.transmissor_sefaz import transmitir_nfe_sefaz
 
 _worker_iniciado = False
-INTERVALO_SEGUNDOS =  int(settings.tempoEsperaAssincrono)   # Verifica a cada 3 minutos
-
-
+# Converte ms do .env para segundos (com mínimo de 30s para não sobrecarregar a SEFAZ)
+INTERVALO_SEGUNDOS = max(30, int(getattr(settings, "tempoEsperaAssincrono", 180000)) // 1000)
 
 def _processar_lote_contingencia() -> int:
     # Se a flag de teste estiver ativa no .env, mantém as notas em CONTINGENCIA sem transmitir
@@ -56,14 +55,13 @@ def _processar_lote_contingencia() -> int:
         for nota in pendentes:
             try:
                 res = transmitir_nfe_sefaz(
-                    xml_nfe_assinado=nota.xml_completo,
-                    cuf=str(nota.cuf or "42"),
-                    modelo=str(nota.modelo),
-                    tpamb=str(nota.tpamb),
-                    caminho_pfx=caminho_pfx,
-                    senha_pfx=senha_pfx,
+                    nota.xml_completo,
+                    str(nota.cuf or "42"),
+                    str(nota.modelo),
+                    str(nota.tpamb),
+                    caminho_pfx,
+                    senha_pfx,
                 )
-
                 # Se falhou por falta de internet/rede, interrompe o lote e aguarda o próximo ciclo
                 if res.get("erro_rede"):
                     print("[CONTINGENCIA-WORKER] SEFAZ inacessível no momento. Tentará novamente em 3 min.")

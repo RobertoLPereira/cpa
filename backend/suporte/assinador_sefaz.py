@@ -136,8 +136,10 @@ def gerar_qrcode_nfce(nfe, emit, xml_assinado_str, pardigital=None):
         digest_nodes = root.xpath("//*[local-name()='DigestValue']")
         if not digest_nodes or not digest_nodes[0].text:
             raise ValueError("DigestValue não encontrado no XML assinado.")
-        dig_val_b64 = digest_nodes[0].text.strip()
-        dig_val_hex = dig_val_b64.encode("utf-8").hex()
+
+        # Remove qualquer quebra de linha interna e converte para HEX MAIÚSCULO exigido pela SEFAZ
+        dig_val_b64 = "".join(digest_nodes[0].text.split())
+        dig_val_hex = dig_val_b64.encode("utf-8").hex().upper()
 
         parametros = f"{chnfe}|2|{tpamb}|{dia_emissao}|{vnf}|{dig_val_hex}|{id_csc}"
 

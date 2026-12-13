@@ -73,7 +73,6 @@ def reenviar_nota_sefaz(
 
     emitente = session.exec(select(Emitente)).first()
 
-    # Usa sempre settings.certificado_path (resolve raiz do .exe ou subpasta digital/)
     pfx_path = str(settings.certificado_path)
     pfx_senha = (settings.CERTIFICADO_SENHA or getattr(emitente, "certificado_senha", "") or "").strip()
 
@@ -87,10 +86,25 @@ def reenviar_nota_sefaz(
     if not pfx_senha:
         raise HTTPException(status_code=400, detail="Senha do certificado digital (.pfx) não configurada.")
 
-    # Caso 1: Nota em Contingência Offline (tpEmis = 9) -> Envia o mesmo XML já assinado
-    if status_atual == "CONTINGENCIA" and str(nfe.get("tpemis")) == "9" and nfe.get("xml_completo"):
+    # Caso 1: Nota originalmente emitida em Contingência Offline (tpEmis = 9) — mesmo se marcada como REJEITADA
+    if str(nfe.get("tpemis")) == "9":
+        from backend.suporte.assinador_sefaz import assinar_xml_nfe, gerar_qrcode_nfce
+        from backend.suporte.gerador_xml import gerar_xml_nfe
+        from backend.suporte.pdv_emissor import _buscar_credenciais_pardigital, anexar_qrcode_no_xml
+
+        xml_novo = gerar_xml_nfe(nfe_id, session=session, salvar_arquivo=False)
+        nfe_atual = dict(session.exec(text("SELECT * FROM nfe WHERE id = :id"), params={"id": nfe_id}).first()._mapping)
+        emit_row = session.exec(text("SELECT * FROM emitente WHERE id = :id"), params={"id": nfe_atual["emitente_id"]}).first()
+        emit_dict = dict(emit_row._mapping) if emit_row else {"id": nfe_atual["emitente_id"]}
+
+        pardigital = _buscar_credenciais_pardigital(session, emit_dict, str(nfe_atual["tpamb"]), str(nfe_atual["modelo"]))
+        xml_ass = assinar_xml_nfe(xml_novo, pfx_path, pfx_senha)
+        url_qr, url_chave = gerar_qrcode_nfce(nfe_atual, emit_dict, xml_ass, pardigital=pardigital)
+
+        xml_final = anexar_qrcode_no_xml(xml_ass, url_qr, url_chave)
+
         res = transmitir_nfe_sefaz(
-            nfe["xml_completo"], nfe["cuf"], nfe["modelo"], nfe["tpamb"], pfx_path, pfx_senha
+            xml_final, nfe_atual["cuf"], nfe_atual["modelo"], nfe_atual["tpamb"], pfx_path, pfx_senha
         )
         if res["sucesso"] or str(res.get("cstat")) in ("100", "150"):
             session.exec(
@@ -98,7 +112,7 @@ def reenviar_nota_sefaz(
                     UPDATE nfe SET
                         status_sefaz = 'AUTORIZADA',
                         cstat = :cstat, xmotivo = :xmotivo, nprot = :nprot, dhrecbto = :dhrecbto,
-                        xml_completo = :xml, sincronizado = 0
+                        qrcode = :qr, urlchave = :url, xml_completo = :xml, sincronizado = 0
                     WHERE id = :id
                 """),
                 params={
@@ -106,6 +120,8 @@ def reenviar_nota_sefaz(
                     "xmotivo": res["xmotivo"],
                     "nprot": res["nprot"],
                     "dhrecbto": res["dhrecbto"],
+                    "qr": url_qr,
+                    "url": url_chave,
                     "xml": res["xml_autorizado"],
                     "id": nfe_id,
                 },
@@ -113,9 +129,10 @@ def reenviar_nota_sefaz(
             session.commit()
             background_tasks.add_task(sincronizar_contingencia_para_mysql)
             return {"status": "AUTORIZADA", "nprot": res["nprot"], "motivo": res["xmotivo"]}
+
         return {"status": "CONTINGENCIA", "cstat": res.get("cstat"), "motivo": res.get("xmotivo")}
 
-    # Caso 2: Nota Rejeitada ou Pendente -> Garante <detPag> tPag=90 se não houver pagamento
+    # Caso 2: Nota Online (tpEmis = 1) Rejeitada ou Pendente -> Garante <detPag> tPag=90 se não houver pagamento
     pag_existe = session.exec(
         text("SELECT id FROM nfe_pagamento WHERE nfe_id = :id LIMIT 1"),
         params={"id": nfe_id},
@@ -130,7 +147,7 @@ def reenviar_nota_sefaz(
         )
         session.commit()
 
-    # Caso 3: Nota Rejeitada ou Pendente -> Regera XML com regras atualizadas, assina e transmite
+    # Caso 3: Nota Online Rejeitada ou Pendente -> Regera XML com regras atualizadas, assina e transmite
     resultado = emitir_nota(nfe_id, pfx_path, pfx_senha, session)
     if resultado.get("status") == "AUTORIZADA":
         background_tasks.add_task(sincronizar_contingencia_para_mysql)
