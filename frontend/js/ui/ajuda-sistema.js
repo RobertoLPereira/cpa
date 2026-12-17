@@ -151,7 +151,7 @@ const TOPICOS_AJUDA = [
     aba: "fiscal",
     titulo: "Entrada de Mercadorias via XML NF-e (Movimentações → Importa NFe)",
     tags: "importa nfe entrada xml compra estoque custo medio fornecedor",
-    conteudo: "Selecione 1 ou mais arquivos .xml de compra (Mod. 55). O sistema salva o XML original íntegro (disponível no botão 'XML'), cadastra o fornecedor, registra duplicatas e atualiza o custo médio. Itens novos recebem preço pela margem padrão; recompras preservam o preço de venda do PDV."
+    conteudo: "Selecione 1 ou mais arquivos .xml de compra (Mod. 55). O sistema salva o XML original íntegro (disponível no botão 'XML'), cadastra o fornecedor, registra duplicatas e atualiza o custo médio. Itens novos recebem preço pela margem padrão; recompras preservam o preço de venda do PDV. Itens novos recebem preço calculado pelo motor dinâmico da Reforma Tributária (custo líquido real + despesas operacionais + margem) e passam por auditoria automática de IBS/CBS."
   },
   {
     aba: "fiscal",
@@ -189,8 +189,69 @@ const TOPICOS_AJUDA = [
     tags: "sped efd icms ipi contribuicoes pis cofins f150 bloco h pva txt",
     conteudo: "Gera os arquivos digitais oficiais (.txt codificado em ISO-8859-1) prontos para importação no PVA da Receita Federal. Permite exportar a EFD-ICMS/IPI (Blocos 0, C, E, H e 9) e a EFD-Contribuições (Blocos 0, C, F com Registro F150 para apropriação em 12 parcelas do crédito presumido de CBS sobre o estoque de abertura, M e 9)."
   },
+    {
+    aba: "reforma",
+    titulo: "Simulador de Precificação RT & Auditoria da Compra (LC 214/2025)",
+    tags: "simulador precificacao preco venda reforma tributaria auditoria fornecedor base limpa xml",
+    conteudo: "Em Gerencial & Suprimentos → Simulador Precificação (RT), carregue um XML de NF-e ou digite os dados da compra para auditar se o fornecedor calculou IBS/CBS corretamente sobre a base limpa (expurgando ICMS, PIS e COFINS) e compare lado a lado o preço final na Metodologia Antiga vs. Reforma Tributária (Mod. 55 e Mod. 65)."
+  },
+  {
+    aba: "reforma",
+    titulo: "Apuração de Custo Líquido & Tratamento de ICMS-ST / Imposto Seletivo",
+    tags: "custo liquido credito icms st imposto seletivo is ano teste 2026 compensavel",
+    conteudo: "O motor de precificação expurga da entrada apenas os créditos permitidos pelo Regime Tributário e pela vigência: em 2026 (ano-teste compensável), IBS/CBS da compra não abatem o custo nem somam no preço final; mercadorias com ICMS-ST têm crédito e débito de ICMS zerados automaticamente; a partir de 2027, o Imposto Seletivo (IS) integra a base de cálculo do IBS e da CBS por fora."
+  },
+  {
+    aba: "reforma",
+    titulo: "Manutenção de Vigências Tributárias (2026–2033+) & Regras por Regime",
+    tags: "vigencias aliquota base fator reducao regime tributario simples lucro real presumido",
+    conteudo: "Nas abas 'Vigências (2026–2033+)' e 'Créditos por Regime' do módulo de Precificação RT, ajuste dinamicamente alíquotas futuras de IBS Estadual/Municipal, CBS, Imposto Seletivo e os fatores anuais de extinção gradual do ICMS sem necessidade de alterar o código do sistema."
+  },
+  {
+    aba: "fiscal",
+    titulo: "Simulação Rápida no Cadastro de Produtos & Carga de XML com Despesas",
+    tags: "cadastro produto simular preco rt modal despesas operacionais margem importa nfe",
+    conteudo: "Dentro da edição de qualquer produto, utilize o botão '🧮 Simular Preço RT' para abrir o simulador em modal sobreposto e aplicar o preço sugerido direto no cadastro. Na Importação de XML de Compra, informe 'Desp. Operac. (%)' e 'Margem Lucro (%)' para que o preço de venda seja formado pelo motor dinâmico e exiba alertas caso o fornecedor tenha cobrado IBS/CBS a maior."
+  },
+    {
+    aba: "nfse",
+    titulo: "📋 Checklist para Solicitar ao Contador antes de Emitir NFS-e",
+    tags: "contador checklist certificado a1 pfx senha keystore inscricao municipal im ie cnae lc 116 nbs provedor",
+    conteudo: "Antes de iniciar a emissão de NFS-e, solicite à contabilidade: (1) Arquivo do Certificado Digital A1 (.pfx) e a senha (cadastrar em Parâmetro Digital → Senha Keystore); (2) Regime Tributário (CRT: 1=Simples Nacional, 3=Normal ou 4=MEI), Inscrição Municipal (IM) e Inscrição Estadual (IE ou ISENTO); (3) Lista do CNAE Principal e todos os CNAEs Secundários do CNPJ; (4) Provedor da Prefeitura (Nacional ADN, ABRASF, IPM ou Betha), Série e Último Número de RPS/DPS utilizado; (5) Item da LC 116/2003 (cTribNac), Código NBS (9 dígitos) e regras da LC 214/2025 (CST, cClassTrib e % Redução) de cada serviço."
+  },
+  {
+    aba: "nfse",
+    titulo: "1º Passo — Cadastro do Emitente, Ramo de Atividade e CNAEs Secundários",
+    tags: "emitente ramo atividade oficina saude comercio cnae secundario principal mei crt 4",
+    conteudo: "Em Suporte TI → Dados do Emitente, selecione o Regime Tributário (inclusive 4 - MEI) e o Ramo de Atividade (Comércio, Oficina/OS ou Saúde — que adapta automaticamente os rótulos para Paciente/Procedimento). Na Seção 1B, vincule todos os CNAEs secundários do Cartão CNPJ/Sintegra para que fiquem disponíveis no Catálogo de Serviços."
+  },
+  {
+    aba: "nfse",
+    titulo: "2º Passo — Parâmetros NFS-e por Município (SC, RS e Padrão Nacional)",
+    tags: "parametros nfse municipio ibge florianopolis sc rs nacional adn abrasf ipm betha rps retencao irrf csrf",
+    conteudo: "Em Módulo Contábil & Fiscal → Parâmetros NFS-e (Município / RPS), configure o código IBGE, provedor, URLs de Homologação e Produção, Série e Último RPS utilizado (para evitar duplicidade). Para MEI e Simples Nacional, mantenha Retenção IRRF (%) e CSRF (%) em 0,00."
+  },
+  {
+    aba: "nfse",
+    titulo: "3º Passo — Catálogo de Serviços & Correlação CNAE × Item LC 116 × NBS",
+    tags: "catalogo servicos item lc 116 codigo nbs correlacao cnae reducao 60 saude mei",
+    conteudo: "Em Catálogo de Serviços, escolha o CNAE autorizado da empresa: o sistema preenche automaticamente o Item LC 116, o Código NBS e as alíquotas da LC 214/2025 a partir da tabela 'CRUD CNAE × LC 116 / NBS'. Para Saúde, aplica redução de 60% no IBS/CBS; para MEI (CRT 4), omite alíquota de ISS e destaque de IBS/CBS conforme padrão nacional ADN."
+  },
+  {
+    aba: "nfse",
+    titulo: "4º Passo — Ordem de Serviço Híbrida (Peças + Serviços) & Ambiente de Teste",
+    tags: "ordem servico os faturar pecas servicos ie isento modelo 55 65 homologacao producao danfse xml",
+    conteudo: "Lance serviços e peças na mesma Ordem de Serviço. Ao faturar, escolha entre Homologação (2 - Teste) ou Produção (1 - Validade Fiscal). Se o emitente tiver Inscrição Estadual ativa, o sistema gera NF-e/NFC-e para as peças (selecionando Mod. 55 automaticamente para tomador CNPJ) e NFS-e para os serviços, liberando Cupom 80mm, DANFSE A4 (PDF) e download do XML assinado."
+  },
+    {
+    aba: "nfse",
+    titulo: "📥 Importação da Tabela Oficial LC 116 × NBS (Anexo B Portal Nacional)",
+    tags: "importar csv tabela oficial lc 116 nbs anexo b portal nacional busca autocomplete",
+    conteudo: "Dentro de Catálogo de Serviços → ⚙️ CRUD CNAE × LC 116 / NBS, clique em '📥 Importar Tabela Oficial (CSV)' para carregar a planilha oficial da Receita Federal/Portal Nacional NFS-e (colunas: item_lc116;descricao_lc116;codigo_nbs;descricao_nbs;cst;cclasstrib;perc_reducao). Após importar, basta digitar a descrição ou código na barra de busca para preencher Item LC 116, NBS e Redução LC 214 com 1 clique."
+  },
 
 ];
+
 let abaAjudaAtual = "atalhos";
 
 export function abrirAjudaSistema(abaInicial = "atalhos") {
@@ -215,12 +276,13 @@ export function fecharAjudaSistema() {
 }
 
 function injetarModalAjuda() {
-  const abas = [
+    const abas = [
     { id: "atalhos", label: "⌨️ Atalhos PDV (F1..F12)" },
     { id: "caixa", label: "🔐 Abertura & Fechamento" },
     { id: "especiais", label: "🧾 Caderneta & Preço 0,00" },
     { id: "fiscal", label: "🚫 Cancelamento & Fiscal" },
-    { id: "reforma", label: "⚖️ Reforma 2026–2033 & Implantação" }
+    { id: "reforma", label: "⚖️ Reforma 2026–2033 & Implantação" },
+    { id: "nfse", label: "🛠️ NFS-e, OS & Checklist Contador" }
   ];
 
   const html = `

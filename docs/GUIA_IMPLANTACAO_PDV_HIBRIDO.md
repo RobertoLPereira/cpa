@@ -12,17 +12,23 @@ Guia de Implantação e Manutenção — PDV Híbrido (SQLite + MySQL)
 2. Estrutura de Pastas na Máquina do Cliente
 
 Ao instalar em qualquer computador ou terminal de caixa, mantenha exatamente esta estrutura (o diretório database/ será criado sozinho na primeira execução):
-Mostrar código
-Baixar SVG do diagrama
+
+**SVG do diagrama*
 Pasta_Instalacao_PDV/
 ├── PDV_CPA_Server.exe          # Executável principal
 ├── _internal/                  # Dependências e frontend empacotados
 ├── .env                        # Configurações individuais deste terminal
 ├── digital/
 │   └── certificado.pfx         # Certificado Digital A1 (ou na raiz)
+├── frontend/
+│   └── css                     # Estilo, fácil configuração das cores 
+│   ├── data                    # Área destinada a arquivos .json para uso do sistema
+│   ├── js                      # Organização dos códigos fontes do frontend pwa
+│   ├── ui                      # Scripts com objetivo de visualização no frontend
 └── database/
-    └── pdvcpa.db               # Banco SQLite local (gerado automaticamente)
-
+│   └── pdvcpa.db               # Banco SQLite local (gerado automaticamente)
+└── digital                     # pasta para abrigar o arquivo .pfx do certificado A1
+└── tipiIbpt                    # Arquivos pdf e xls/csv para apoio à classificação de ncm
 3. Configuração do .env nos Terminais de Caixa
 
 Em cada terminal (CAIXA-01, CAIXA-02, etc.), deixe o arquivo .env solto ao lado do .exe apontando DATABASE_URL_MYSQL para o IP Fixo do servidor central:

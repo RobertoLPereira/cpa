@@ -1,7 +1,7 @@
 // ==========================================================================
 // RETAGUARDA/CADERNETA-CONTADOR.JS - Fechamento Mensal Caderneta -> Contador
 // ==========================================================================
-const API_CADERNETA = `${window.API_URL || "http://localhost:8000/api/v1"}/caixa/retaguarda/caderneta-contador`;
+const API_CADERNETA = `${window.API_URL || `${window.location.origin}/api/v1`}/caixa/retaguarda/caderneta-contador`;
 
 let ultimoRelatorioCaderneta = null;
 

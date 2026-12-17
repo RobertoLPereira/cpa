@@ -36,6 +36,20 @@ ENDPOINTS_SEFAZ = {
     ("42", "65", "1"): "https://" + "nfce.svrs.rs.gov.br" + "/ws/NfeAutorizacao/NFeAutorizacao4.asmx",
     ("42", "65", "2"): "https://" + "nfce-homologacao.svrs.rs.gov.br" + "/ws/NfeAutorizacao/NFeAutorizacao4.asmx",
 }
+URLS_EVENTO_SEFAZ = {
+    # Rio Grande do Sul (cUF = 43)
+    ("43", "65", "1"): "https://" + "nfce.sefazrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+    ("43", "65", "2"): "https://" + "nfce-homologacao.sefazrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+    ("43", "55", "1"): "https://" + "nfe.sefazrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+    ("43", "55", "2"): "https://" + "nfe-homologacao.sefazrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+
+    # Santa Catarina (cUF = 42 -> SVRS)
+    ("42", "65", "1"): "https://" + "nfce.svrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+    ("42", "65", "2"): "https://" + "nfce-homologacao.svrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+    ("42", "55", "1"): "https://" + "nfe.svrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+    ("42", "55", "2"): "https://" + "nfe-homologacao.svrs.rs.gov.br" + "/ws/recepcaoevento/recepcaoevento4.asmx",
+}
+
 def montar_envelope_soap(xml_nfe_assinado):
     id_lote = str(uuid.uuid4().int)[:15]
 
@@ -252,10 +266,12 @@ def cancelar_nota_sefaz(
         f'</soap12:Envelope>'
     )
 
-    url_ws = (URLS_EVENTO_RS if str(modelo) == "65" else URLS_EVENTO_NFE_RS).get(str(tpamb))
     import tempfile, os, requests
 
-    url_ws = (URLS_EVENTO_RS if str(modelo) == "65" else URLS_EVENTO_NFE_RS).get(str(tpamb))
+    #url_ws = (URLS_EVENTO_RS if str(modelo) == "65" else URLS_EVENTO_NFE_RS).get(str(tpamb))
+    url_ws = URLS_EVENTO_SEFAZ.get((str(c_orgao), str(modelo), str(tpamb)))
+    if not url_ws:
+        return {"sucesso": False, "cstat": "999", "xmotivo": f"Endpoint de evento não configurado para UF={c_orgao}."}
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".pem") as f_cert, \
          tempfile.NamedTemporaryFile(delete=False, suffix=".key") as f_key:

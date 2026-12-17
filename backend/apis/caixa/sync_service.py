@@ -2,6 +2,7 @@ from decimal import Decimal
 from sqlmodel import Session, select
 
 from backend.apis.mysql.orm.database_unificado import engine_mysql, engine_sqlite, mysql_online
+from backend.models.ordem_servico_models import OrdemServico,OrdemServicoItem,ParametroNfseMunicipio
 from backend.models.model_unificado import (
     Caixa,
     Destinatario,

@@ -1,7 +1,7 @@
 // ==========================================================================
 // RETAGUARDA/RECEBIMENTOS-PERIODO.JS - Contas a Receber Caderneta & Histórico
 // ==========================================================================
-const API_CAIXA =  `${window.API_URL || "http://localhost:8000/api/v1"}`;
+const API_CAIXA =  `${window.API_URL || `${window.location.origin}/api/v1`}`;
 
 let saldosClientes = [];
 let ultimosRecebimentos = [];

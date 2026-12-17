@@ -1,7 +1,7 @@
 // ==========================================================================
 // RETAGUARDA/MOVIMENTO-PERIODO.JS - Relatório Gerencial de Vendas no Período
 // ==========================================================================
-const API_MOVIMENTO = `${window.API_URL || "http://localhost:8000/api/v1"}/caixa/retaguarda/movimento-periodo`;
+const API_MOVIMENTO = `${window.API_URL || `${window.location.origin}/api/v1`}/caixa/retaguarda/movimento-periodo`;
 
 let ultimoMovimento = null;
 

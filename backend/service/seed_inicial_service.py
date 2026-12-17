@@ -6,19 +6,19 @@ from backend.models.model_unificado import (
     CronogramaTransicaoIbsCbs,
     RegraIbscbsNcm,
 )
-from backend.models.regimeTributario import RegimeTributario
+from backend.models.regimeTributario import RegimeTributario, seed_regime_tributario
 from backend.service.natureza_fiscal_service import seed_naturezas_operacao
 from backend.service.service_usuario import seed_usuario_suporte
 from backend.suporte.validador_malha_sefaz import SEED_SVRS_ESSENCIAIS
 
 SEED_CRONOGRAMA = [
     (2026, "Ano Teste (0,1% IBS + 0,9% CBS Informativo)", "0.1000", "0.0000", "0.9000", "0.00", 0, 0),
-    (2027, "Extinção PIS/COFINS e Entrada CBS Cheia", "0.1000", "0.0000", "8.8000", "0.00", 1, 1),
-    (2029, "Início Transição ICMS/ISS (90% ICMS / 10% IBS)", "1.7700", "0.0000", "8.8000", "10.00", 1, 1),
-    (2030, "Transição ICMS/ISS (80% ICMS / 20% IBS)", "3.5400", "0.0000", "8.8000", "20.00", 1, 1),
-    (2031, "Transição ICMS/ISS (70% ICMS / 30% IBS)", "5.3100", "0.0000", "8.8000", "30.00", 1, 1),
-    (2032, "Transição ICMS/ISS (60% ICMS / 40% IBS)", "7.0800", "0.0000", "8.8000", "40.00", 1, 1),
-    (2033, "Vigência Integral IBS/CBS (Extinção ICMS/ISS)", "17.7000", "0.0000", "8.8000", "100.00", 1, 1),
+    (2027, "Extinção PIS/COFINS e Entrada CBS Cheia", "0.1000", "0.0000", "9.5000", "0.00", 1, 1),
+    (2029, "Início Transição ICMS/ISS (90% ICMS / 10% IBS)", "1.7700", "0.0000", "9.5000", "10.00", 1, 1),
+    (2030, "Transição ICMS/ISS (80% ICMS / 20% IBS)", "3.5400", "0.0000", "9.5000", "20.00", 1, 1),
+    (2031, "Transição ICMS/ISS (70% ICMS / 30% IBS)", "5.3100", "0.0000", "9.5000", "30.00", 1, 1),
+    (2032, "Transição ICMS/ISS (60% ICMS / 40% IBS)", "7.0800", "0.0000", "9.5000", "40.00", 1, 1),
+    (2033, "Vigência Integral IBS/CBS (Extinção ICMS/ISS)", "17.7000", "0.0000", "9.5000", "100.00", 1, 1),
 ]
 SEED_REGIME_TRIBUTARIO = [
     (1,"Simples Nacional"),(2,"Simples Nacional (Excesso Sublimite)"),(3,"Regime Normal (Lucro Presumido / Real)"),
@@ -67,6 +67,8 @@ def executar_todos_seeds_iniciais(session: Session) -> None:
 
     # 2. Naturezas de Operação (dependem da tabela SVRS)
     seed_naturezas_operacao(session)
+    # 2.1 Regime Tributário
+    seed_regime_tributario(session)
 
     # 3. Cronograma da Reforma Tributária (2026-2033)
     if not session.exec(select(CronogramaTransicaoIbsCbs)).first():

@@ -8,6 +8,7 @@ const MENU_DOMINIOS = [
     perfis: ["SUPORTE", "GERENTE", "ADMIN", "COMPRAS", "FINANCEIRO"],
     itens: [
       { label: "• Produtos & Tributação", acao: "window.retProdutos.abrirLista()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "COMPRAS"] },
+      { label: "🧮 Simulador Precificação (RT)", acao: "window.retPrecificacaoRT.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "COMPRAS"] },
       { label: "📥 Importar XML(s) para Estoque", acao: "window.retImportaNFeCompra.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "COMPRAS"] },
       { label: "• Importa NFe (Legado)", acao: "window.retImportaNFe.abrir()", perfis: ["SUPORTE"] },
       { label: "📊 Malha de Preços & Compras", acao: "window.retMalhaCompras.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "COMPRAS"] },
@@ -20,9 +21,12 @@ const MENU_DOMINIOS = [
   },
   {
     titulo: "⚖️ Módulo Contábil & Fiscal",
-    perfis: ["SUPORTE", "GERENTE", "ADMIN", "CONTADOR", "FISCAL"],
+    perfis: ["SUPORTE", "GERENTE", "ADMIN", "CONTADOR", "FISCAL", "VENDAS"],
     itens: [
       { label: "📤 Emissor NF-e Saída (Mod. 55)", acao: "window.retNfeSaida.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "FISCAL"] },
+      { label: "🛠️ Ordem de Serviço & NFS-e", acao: "(window.retOS || window.retOs).abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "VENDAS"] },
+      { label: "📋 Catálogo de Serviços (LC 116 / RT)", acao: "(window.retOS || window.retOs).abrirCatalogoServicos()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "CONTADOR", "FISCAL"] },
+      { label: "🏛️ Parâmetros NFS-e (Município / RPS)", acao: "window.retParamNfse.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "CONTADOR", "FISCAL"] },
       { label: "⚖️ Cancelamento NF-e / NFC-e", acao: "window.retCancelamento.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "FISCAL"] },
       { label: "📑 Notas Fiscais & Reenvio SEFAZ", acao: "window.retRelatorioNotas.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "CONTADOR", "FISCAL"] },
       { label: "📄 Inventário Abertura CBS (2027)", acao: "window.retInventarioCbs.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "CONTADOR"] },
@@ -33,7 +37,6 @@ const MENU_DOMINIOS = [
       { label: "📦 Cronograma Reforma (2026–2033)", acao: "window.retCronograma.abrir()", perfis: ["SUPORTE", "CONTADOR", "FISCAL"] },
       { label: "📚 Saneamento Fiscal (Implantação)", acao: "window.retSaneamento.abrir()", perfis: ["SUPORTE", "CONTADOR", "FISCAL"] },
       { label: "📄 Geração SPED (ICMS & F150 CBS)", acao: "window.retSpedFiscal.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN", "CONTADOR"] },
-
     ],
   },
   {
@@ -45,7 +48,7 @@ const MENU_DOMINIOS = [
       { label: "• Numeração NF-e / NFC-e & Séries", acao: "window.retNumeracaoNFe.abrir()", perfis: ["SUPORTE", "GERENTE", "ADMIN"] },
     ],
   },
-    {
+  {
     titulo: "🛠️ Suporte de TI & Implantação",
     perfis: ["SUPORTE", "GERENTE", "ADMIN"],
     itens: [

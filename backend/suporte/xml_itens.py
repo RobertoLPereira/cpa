@@ -1,5 +1,6 @@
 import xml.etree.ElementTree as ET
 from backend.suporte.xml_helpers import add_el, fmt_2, fmt_4, fmt_10
+from backend.config.config import settings
 
 def sanitizar_gtin(codigo: str) -> str:
     """Valida tamanho (8, 12, 13, 14) e dígito verificador GS1; retorna 'SEM GTIN' se inválido."""
@@ -148,12 +149,30 @@ def montar_impostos_item(det, item, modelo, crt='1'):
     if item.get('ibscbs_cst'):
         cst_ibs = str(item['ibscbs_cst']).zfill(3)
         p_red = float(item.get('ibscbs_pred') or 0)
-
+        
         ibscbs = ET.SubElement(imposto, "IBSCBS")
         add_el(ibscbs, "CST", cst_ibs)
         add_el(ibscbs, "cClassTrib", str(item['ibscbs_cclasstrib']).zfill(6))
+        ano_emissao = int(str(item.get("ano_emissao") or 2026))
+        usar_sn_2027 = str(crt) == '1' and (ano_emissao >= 2027 or getattr(settings, "ATIVAR_LEIAUTE_SN_2027", False))
 
-        if cst_ibs not in ('400', '410'):
+        if usar_sn_2027:
+            tp_regim = str(item.get("tpregim_ibscbs") or "1").strip()
+            add_el(ibscbs, "tpRegimIBSCBS", tp_regim)
+
+            if item.get("cativsn"):
+                add_el(ibscbs, "cAtivSN", str(item["cativsn"]).strip())
+
+            # Grupo <gTribSN> (quando o contribuinte do Simples apura IBS/CBS dentro do regime SN)
+            if tp_regim == "1" and cst_ibs not in ('400', '410'):
+                gtribsn = ET.SubElement(ibscbs, "gTribSN")
+                add_el(gtribsn, "vBC", fmt_2(item.get("ibscbs_vbc")))
+                add_el(gtribsn, "pIBSSN", fmt_4(item.get("ibs_psn")))
+                add_el(gtribsn, "vIBSSN", fmt_2(item.get("ibs_vibssn")))
+                add_el(gtribsn, "pCBSSN", fmt_4(item.get("cbs_psn")))
+                add_el(gtribsn, "vCBSSN", fmt_2(item.get("cbs_vcbssn")))
+
+        elif cst_ibs not in ('400', '410'):
             gibscbs = ET.SubElement(ibscbs, "gIBSCBS")
             add_el(gibscbs, "vBC", fmt_2(item['ibscbs_vbc']))
 

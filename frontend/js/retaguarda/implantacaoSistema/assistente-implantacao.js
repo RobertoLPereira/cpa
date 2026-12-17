@@ -3,7 +3,7 @@
 // ==========================================================================
 
 function getApiImplantacao() {
-  const base = typeof API_URL !== "undefined" ? API_URL : "http://localhost:8000/api/v1";
+  const base = typeof API_URL !== "undefined" ? API_URL :`${window.location.origin}/api/v1`;
   return `${base}/retaguarda/instalacao/implantacao`;
 }
 

@@ -23,6 +23,8 @@ C:\PDV_CPA\
 ├── .env                        # Configurações individuais deste terminal
 ├── digital/
 │   └── certificado.pfx         # Certificado Digital A1
+├── frontend/
+│   └── ...                     # Todas as pastas internas do frontend do projeto
 └── database/
     └── pdvcpa.db               # Banco SQLite local (criado automaticamente)
 
@@ -54,17 +56,17 @@ CERTIFICADO_PFX=certificado.pfx
 CERTIFICADO_SENHA=sua_senha_pfx
 
 # Parâmetros Operacionais e Testes
-CNPJ_NOSSA_LOJA=03540677000100
-TOTAL_CAIXAS_LOJA=4
+CNPJ_NOSSA_LOJA=12345678901234
+TOTAL_CAIXAS_LOJA=4 #Não está mais sendo usado
 FORCAR_CONTINGENCIA=False
 tempoEsperaAssincrono=180000
-SYNC_ENTRADAS_AUTO=True
-Use o código com cuidado.
-
-Parte 2: Roteiro de Teste Realista (Simulação de 1 Dia de Operação)
+SYNC_ENTRADAS_AUTO=False #Se colocar True. O sistema ficará trabalhando offline gerando # contigencia
 
 
-Etapa 1 — Primeira Abertura e Implantação Limpa (07:30)
+# Parte 2: Roteiro de Teste Realista (Simulação de 1 Dia de Operação)
+
+
+*Etapa 1 — Primeira Abertura e Implantação Limpa (07:30)*
 
 1. Simule um computador novo: Crie uma pasta vazia (ex.: C:\Teste_Caixa02), cole PDV_CPA_Server.exe, _internal/, .env e digital/certificado.pfx (sem criar a pasta database/).
 2. Inicie o sistema: Dê dois cliques em PDV_CPA_Server.exe.
@@ -75,14 +77,14 @@ Etapa 1 — Primeira Abertura e Implantação Limpa (07:30)
 	• Abra Retaguarda → 🔐 Parâmetro Digital e confirme se o idtoken, csc (Homologação), csc_prod (Produção) e verproc foram baixados automaticamente do MySQL central.
 	• Abra Retaguarda → Numeração NF-e / NFC-e e confirme se as séries dos terminais (CAIXA-01, CAIXA-02...) e o ultimo_nnf estão alinhados com o MySQL.
 
-Etapa 2 — Entrada de Mercadoria pelo Gerente na Retaguarda (08:00)
+*Etapa 2 — Entrada de Mercadoria pelo Gerente na Retaguarda (08:00)*
 
 1. Logado na Retaguarda, acesse o módulo de Entrada de NF-e (XML de Compra) ou Cadastro de Produtos.
 2. Importe um XML de fornecedor (ou cadastre um produto novo com código de barras, NCM, preço de venda e tributação IBS/CBS, e altere o preço de um item já existente).
 3. O que validar:
 	• O produto novo e o preço alterado são gravados no SQLite da Retaguarda e sobem para o MySQL Central.
 
-Etapa 3 — Abertura de Turno e Atualização no Caixa (08:15)
+*Etapa 3 — Abertura de Turno e Atualização no Caixa (08:15)*
 
 1. Abra o sistema como operador do grupo CAIXA selecionando CAIXA-01 • HOMOLOG (ou PROD conforme o teste).
 2. O que validar no cabeçalho:
@@ -93,7 +95,7 @@ Etapa 3 — Abertura de Turno e Atualização no Caixa (08:15)
 	• Confirme a mensagem informando que o produto cadastrado pelo gerente na Etapa 2 foi baixado.
 	• Bipe ou pesquise o produto recém-cadastrado na tela de venda para confirmar o preço novo.
 
-Etapa 4 — Vendas Normais, Sangria e Caderneta (09:00 – 12:00)
+*Etapa 4 — Vendas Normais, Sangria e Caderneta (09:00 – 12:00)*
 
 1. Venda 1 (Consumidor Não Identificado — Dinheiro com Troco):
 	• Passe 2 itens, pressione [F8] para finalizar, informe pagamento em Dinheiro maior que o total e emita a NFC-e.
@@ -105,7 +107,7 @@ Etapa 4 — Vendas Normais, Sangria e Caderneta (09:00 – 12:00)
 	• Pressione [F7] → Sangria, retire R$ 50,00 com justificativa "Retirada para cofre".
 	• Validar: Registro gravado localmente e replicado para o MySQL central sem conflito de ID.
 
-Etapa 5 — Simulação de Queda de Internet / Contingência Offline (14:00)
+*Etapa 5 — Simulação de Queda de Internet / Contingência Offline (14:00)*
 
 1. Ativar Contingência Forçada:
 	• Abra o arquivo .env da pasta do caixa e altere para FORCAR_CONTINGENCIA=True.
@@ -118,7 +120,7 @@ Etapa 5 — Simulação de Queda de Internet / Contingência Offline (14:00)
 		• O QR Code contém os 7 parâmetros offline (chNFe|2|tpAmb|dia|vNF|digVal|idCSC|hash).
 	• Validar no Relatório de Notas: As 2 notas aparecem com status CONTINGENCIA.
 
-Etapa 6 — Retorno da Internet e Transmissão Automática (15:30)
+*Etapa 6 — Retorno da Internet e Transmissão Automática (15:30)*
 
 1. Desativar Contingência Forçada:
 	• Edite o .env para FORCAR_CONTINGENCIA=False e clique em ↻ Reiniciar Servidor.
@@ -126,7 +128,7 @@ Etapa 6 — Retorno da Internet e Transmissão Automática (15:30)
 	• Aguarde o ciclo automático do worker em segundo plano (ou acesse Retaguarda → Relatório de Notas e clique em Reenviar em uma delas).
 	• Validar: Ambas as notas mudam de CONTINGENCIA para AUTORIZADA, recebem o protocolo da SEFAZ (cStat 100) e o contador de notas pendentes vai a 0.
 
-Etapa 7 — Cancelamento de Nota e Recebimento de Caderneta (17:00)
+*Etapa 7 — Cancelamento de Nota e Recebimento de Caderneta (17:00)*
 
 1. Recebimento de Caderneta:
 	• Acesse Retaguarda → Recebimentos / Caderneta, localize o cliente da Etapa 4 e dê baixa parcial ou total no saldo.
@@ -135,7 +137,7 @@ Etapa 7 — Cancelamento de Nota e Recebimento de Caderneta (17:00)
 	• Acesse Retaguarda → Cancelamento de NF-e, selecione uma das notas autorizadas, informe uma justificativa com mais de 15 caracteres (ex.: "Cancelamento por erro de digitacao no teste") e confirme.
 	• Validar: Retorno cStat 135 (Evento registrado), status alterado para CANCELADA e estoque do produto estornado automaticamente no SQLite e no MySQL.
 
-Etapa 8 — Fechamento Cego de Caixa e Conferência Gerencial (18:30)
+*Etapa 8 — Fechamento Cego de Caixa e Conferência Gerencial (18:30)*
 
 1. No Terminal de Caixa:
 	• Pressione [F7] → confirme que o botão mudou dinamicamente para [F5] FECHAR CAIXA.

@@ -1,20 +1,27 @@
 import os
-import uuid
 import sqlite3
-import pymysql
+import uuid
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
+import pymysql
+from sqlalchemy.engine import make_url
+from sqlmodel import Session
+
+from backend.apis.caixa_service import classificar_ncm_lc214, obter_parametros_ano_reforma
 from backend.config.config import settings
+from backend.apis.mysql.orm.database_unificado import engine_sqlite, inicializar_bancos
+
 NS = {'nfe': "http://" + "www.portalfiscal.inf.br" + "/nfe"}
 
-# Configurações MySQL (mesmas do seu .env / database_unificado.py)
+url_my = make_url(settings.DATABASE_URL_MYSQL.strip())
 MYSQL_CFG = {
-    "host": os.getenv("MYSQL_HOST", "localhost"),
-    "user": os.getenv("MYSQL_USER", "Roberto"),
-    "password": os.getenv("MYSQL_PASSWORD", "rlp562@"),
-    "database": os.getenv("MYSQL_DATABASE", "pdv_cpa"),
-    "port": int(os.getenv("MYSQL_PORT", 3306)),
-    "charset": "utf8mb4"
+    "host": url_my.host or "localhost",
+    "user": url_my.username or "Roberto",
+    "password": url_my.password or "",
+    "database": url_my.database or "pdvcpa",
+    "port": url_my.port or 3306,
+    "charset": "utf8mb4",
 }
 
 SQLITE_PATH = settings.sqlite_file_path
@@ -36,7 +43,6 @@ def definir_cfop_venda(cfop_compra, icms_cst):
     return '5102'
 
 def executar_sql(cursor, is_mysql, query_sqlite, params=()):
-    """Adapta automaticamente placeholders '?' (SQLite) para '%s' (MySQL)."""
     query = query_sqlite.replace("?", "%s") if is_mysql else query_sqlite
     cursor.execute(query, params)
 
@@ -71,9 +77,10 @@ def salvar_produto_no_banco(cursor, is_mysql, dados_prod, qtd_somar, agora):
                 fator_conversao, estoque_atual,
                 icms_orig, icms_cst, icms_picms,
                 pis_cst, pis_ppis, cofins_cst, cofins_pcofins,
-                ibscbs_cst, ibscbs_cclasstrib, ibs_pibsuf, cbs_pcbs,
+                ibscbs_cst, ibscbs_cclasstrib, ibscbs_pred, ibs_pibsuf, cbs_pcbs,
+                cativsn, ibs_psn, cbs_psn,
                 atualizado_em
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             prod_id, dados_prod['cprod'], dados_prod['cean'], dados_prod['xprod'],
             dados_prod['ncm'], dados_prod['cest'], dados_prod['cbenef'], dados_prod['cfop_venda'],
@@ -84,10 +91,11 @@ def salvar_produto_no_banco(cursor, is_mysql, dados_prod, qtd_somar, agora):
             dados_prod['pis_cst'], dados_prod['pis_ppis'],
             dados_prod['cofins_cst'], dados_prod['cofins_pcofins'],
             dados_prod['ibscbs_cst'], dados_prod['ibscbs_cclasstrib'],
-            dados_prod['ibs_pibsuf'], dados_prod['cbs_pcbs'],
+            dados_prod['ibscbs_pred'], dados_prod['ibs_pibsuf'], dados_prod['cbs_pcbs'],
+            dados_prod['cativsn'], dados_prod['ibs_psn'], dados_prod['cbs_psn'],
             agora
         ))
-def processar_xml_em_conexao(caminho_xml, cursor, is_mysql, margem_lucro):
+def processar_xml_em_conexao(caminho_xml, cursor, is_mysql, margem_lucro, session_regras: Session):
     tree = ET.parse(caminho_xml)
     root = tree.getroot()
     inf_nfe = root.find('.//nfe:infNFe', NS)
@@ -99,11 +107,9 @@ def processar_xml_em_conexao(caminho_xml, cursor, is_mysql, margem_lucro):
     dest = inf_nfe.find('nfe:dest', NS)
     cnpj_dest = get_text(dest, 'nfe:CNPJ') or get_text(dest, 'nfe:CPF')
 
-    # Garante que só importa notas de compra destinadas à nossa loja
     if cnpj_dest != CNPJ_NOSSA_LOJA:
         return "IGNORADO_OUTRO_DEST"
 
-    # Trava contra reimportação
     executar_sql(cursor, is_mysql, "SELECT id FROM nfe WHERE chnfe = ?", (chnfe_atual,))
     if cursor.fetchone():
         return "JA_IMPORTADA"
@@ -111,27 +117,32 @@ def processar_xml_em_conexao(caminho_xml, cursor, is_mysql, margem_lucro):
     agora = agora_iso()
     ender_dest = dest.find('nfe:enderDest', NS)
 
-    # 1. Cadastra ou recupera Emitente (Loja)
-    executar_sql(cursor, is_mysql, "SELECT id FROM emitente WHERE cnpj = ?", (cnpj_dest,))
+    executar_sql(cursor, is_mysql, "SELECT id, cativsn FROM emitente WHERE cnpj = ?", (cnpj_dest,))
     row_emit = cursor.fetchone()
     if row_emit:
         emitente_id = row_emit[0]
+        cativsn_loja = str(row_emit[1] or '1')
     else:
         emitente_id = str(uuid.uuid4())
+        cativsn_loja = '1'
         executar_sql(cursor, is_mysql, """
             INSERT INTO emitente (
-                id, cnpj, xnome, xfant, xlgr, nro, xbairro, cmun, xmun, uf, cep, fone, ie, crt, atualizado_em
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                id, cnpj, xnome, xfant, xlgr, nro, xbairro, cmun, xmun, uf, cep, fone, ie, crt,
+                tpregim_ibscbs, cativsn, atualizado_em
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             emitente_id, cnpj_dest, get_text(dest, 'nfe:xNome')[:60], get_text(dest, 'nfe:xNome')[:60],
             get_text(ender_dest, 'nfe:xLgr')[:60], get_text(ender_dest, 'nfe:nro')[:60],
             get_text(ender_dest, 'nfe:xBairro')[:60], get_text(ender_dest, 'nfe:cMun'),
             get_text(ender_dest, 'nfe:xMun')[:60], get_text(ender_dest, 'nfe:UF'),
             get_text(ender_dest, 'nfe:CEP'), get_text(ender_dest, 'nfe:fone'),
-            get_text(dest, 'nfe:IE'), '1', agora
+            get_text(dest, 'nfe:IE'), '1', '1', '1', agora
         ))
 
-    # 2. Processa Itens (com regra dupla CX / CD + Unidade)
+    reg_ano = obter_parametros_ano_reforma(session_regras)
+    aliq_ibs_base = Decimal(str(reg_ano.p_ibs_uf_ref or "0")) + Decimal(str(reg_ano.p_ibs_mun_ref or "0"))
+    aliq_cbs_base = Decimal(str(reg_ano.p_cbs_ref or "0"))
+
     for det in inf_nfe.findall('nfe:det', NS):
         prod = det.find('nfe:prod', NS)
         imposto = det.find('nfe:imposto', NS)
@@ -168,23 +179,31 @@ def processar_xml_em_conexao(caminho_xml, cursor, is_mysql, margem_lucro):
         cofins_cst = get_text(cofins_node, 'nfe:CST', '01')
         cofins_pcofins = float(get_text(cofins_node, 'nfe:pCOFINS', '0'))
 
+        enq_ncm = classificar_ncm_lc214(session_regras, ncm)
         ibscbs_node = imposto.find('nfe:IBSCBS', NS)
-        ibscbs_cst = get_text(ibscbs_node, 'nfe:CST', '000')
-        ibscbs_cclasstrib = get_text(ibscbs_node, 'nfe:cClassTrib', '000001')
-        ibs_pibsuf = float(get_text(ibscbs_node, './/nfe:pIBSUF', '0'))
-        cbs_pcbs = float(get_text(ibscbs_node, './/nfe:pCBS', '0'))
+        ibscbs_cst = get_text(ibscbs_node, 'nfe:CST') or enq_ncm['cst']
+        ibscbs_cclasstrib = get_text(ibscbs_node, 'nfe:cClassTrib') or enq_ncm['cclasstrib']
+        ibscbs_pred = float(enq_ncm['pred'])
+        ibs_pibsuf = float(get_text(ibscbs_node, './/nfe:pIBSUF', '0.1000')) or 0.1000
+        cbs_pcbs = float(get_text(ibscbs_node, './/nfe:pCBS', '0.9000')) or 0.9000
+
+        if str(ibscbs_cst).zfill(3) in ('400', '410') or ibscbs_pred >= 100.0:
+            ibs_psn, cbs_psn = 0.0, 0.0
+        else:
+            fator_red = (Decimal("100.0000") - Decimal(str(ibscbs_pred))) / Decimal("100.0000")
+            ibs_psn = float((aliq_ibs_base * fator_red).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
+            cbs_psn = float((aliq_cbs_base * fator_red).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
 
         cfop_venda = definir_cfop_venda(cfop_compra, icms_cst)
-
         base_tributos = {
             'ncm': ncm, 'cest': cest, 'cbenef': cbenef, 'cfop_venda': cfop_venda,
             'icms_orig': icms_orig, 'icms_cst': icms_cst, 'icms_picms': icms_picms,
             'pis_cst': pis_cst, 'pis_ppis': pis_ppis,
             'cofins_cst': cofins_cst, 'cofins_pcofins': cofins_pcofins,
             'ibscbs_cst': ibscbs_cst, 'ibscbs_cclasstrib': ibscbs_cclasstrib,
-            'ibs_pibsuf': ibs_pibsuf, 'cbs_pcbs': cbs_pcbs
+            'ibscbs_pred': ibscbs_pred, 'ibs_pibsuf': ibs_pibsuf, 'cbs_pcbs': cbs_pcbs,
+            'cativsn': cativsn_loja, 'ibs_psn': ibs_psn, 'cbs_psn': cbs_psn,
         }
-
         fator_conv = round(q_trib / q_com, 4) if q_com > 0 else 1.0
         qtd_total_un = q_com * fator_conv
 
@@ -215,7 +234,6 @@ def processar_xml_em_conexao(caminho_xml, cursor, is_mysql, margem_lucro):
             }
             salvar_produto_no_banco(cursor, is_mysql, prod_unico, qtd_total_un, agora)
 
-    # 3. Registra Nota de Entrada
     ide = inf_nfe.find('nfe:ide', NS)
     icms_tot = inf_nfe.find('.//nfe:total/nfe:ICMSTot', NS)
 
@@ -250,22 +268,64 @@ def importar_diretorio_completo(diretorio_raiz, margem_lucro=1.40):
 
     stats = {"IMPORTADA": 0, "JA_IMPORTADA": 0, "IGNORADO_NAO_NFE": 0, "IGNORADO_OUTRO_DEST": 0, "ERRO": 0}
 
-    for caminho in arquivos_xml:
-        nome = os.path.basename(caminho)
-        for nome_banco, conn, is_mysql in [("SQLite", conn_sqlite, False), ("MySQL", conn_mysql, True)]:
-            cur = conn.cursor()
-            try:
-                status = processar_xml_em_conexao(caminho, cur, is_mysql, margem_lucro)
-                conn.commit()
-                if nome_banco == "MySQL":
-                    stats[status] = stats.get(status, 0) + 1
-                    if status == "IMPORTADA":
-                        print(f"[OK] {nome} -> Importada no SQLite e MySQL")
-            except Exception as e:
-                conn.rollback()
-                if nome_banco == "MySQL":
-                    stats["ERRO"] += 1
-                print(f"[ERRO {nome_banco}] {nome}: {e}")
+    with Session(engine_sqlite) as session_regras:
+        for caminho in arquivos_xml:
+            nome = os.path.basename(caminho)
+            for nome_banco, conn, is_mysql in [("SQLite", conn_sqlite, False), ("MySQL", conn_mysql, True)]:
+                cur = conn.cursor()
+                try:
+                    status = processar_xml_em_conexao(caminho, cur, is_mysql, margem_lucro, session_regras)
+                    conn.commit()
+                    if nome_banco == "MySQL":
+                        stats[status] = stats.get(status, 0) + 1
+                        if status == "IMPORTADA":
+                            print(f"[OK] {nome} -> Importada no SQLite e MySQL")
+                except Exception as e:
+                    conn.rollback()
+                    if nome_banco == "MySQL":
+                        stats["ERRO"] += 1
+                    print(f"[ERRO {nome_banco}] {nome}: {e}")
+
+    conn_sqlite.close()
+    conn_mysql.close()
+    print("\n=== RESUMO DA CARGA EM LOTE ===")
+    for k, v in stats.items():
+        print(f"  {k}: {v}")
+
+def importar_diretorio_completo(diretorio_raiz, margem_lucro=1.40):
+    # Garante que as tabelas e colunas novas (auto-migrate) existam no SQLite e no MySQL antes da carga
+    inicializar_bancos()
+
+    arquivos_xml = []
+    for root_dir, _, files in os.walk(diretorio_raiz):
+        for f in files:
+            if f.lower().endswith(".xml"):
+                arquivos_xml.append(os.path.join(root_dir, f))
+
+    print(f"Total de arquivos XML encontrados: {len(arquivos_xml)}\n")
+
+    conn_sqlite = sqlite3.connect(SQLITE_PATH)
+    conn_mysql = pymysql.connect(**MYSQL_CFG)
+
+    stats = {"IMPORTADA": 0, "JA_IMPORTADA": 0, "IGNORADO_NAO_NFE": 0, "IGNORADO_OUTRO_DEST": 0, "ERRO": 0}
+
+    with Session(engine_sqlite) as session_regras:
+        for caminho in arquivos_xml:
+            nome = os.path.basename(caminho)
+            for nome_banco, conn, is_mysql in [("SQLite", conn_sqlite, False), ("MySQL", conn_mysql, True)]:
+                cur = conn.cursor()
+                try:
+                    status = processar_xml_em_conexao(caminho, cur, is_mysql, margem_lucro, session_regras)
+                    conn.commit()
+                    if nome_banco == "MySQL":
+                        stats[status] = stats.get(status, 0) + 1
+                        if status == "IMPORTADA":
+                            print(f"[OK] {nome} -> Importada no SQLite e MySQL")
+                except Exception as e:
+                    conn.rollback()
+                    if nome_banco == "MySQL":
+                        stats["ERRO"] += 1
+                    print(f"[ERRO {nome_banco}] {nome}: {e}")
 
     conn_sqlite.close()
     conn_mysql.close()

@@ -1,26 +1,39 @@
 import random
-from decimal import Decimal
-from typing import Any, Dict, List, Optional
-from sqlmodel import Session, select, or_
-from sqlalchemy import text
-from backend.models.model_unificado import (
-    ClassificacaoTributariaSvrs, Emitente, Destinatario, Produto, NfeNumeracao,
-    Nfe, NfeItem, NfeItemImposto, NfePagamento, NaturezaOperacao,
-    ItemCarrinhoInput, FinalizarVendaInput, CronogramaTransicaoIbsCbs, agora_iso
-)
 from datetime import datetime
-from backend.suporte.validador_malha_sefaz import garantir_tabela_svrs
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any, Dict, List, Optional
+from sqlalchemy import text
+from sqlmodel import Session, or_, select
+
+from backend.apis.mysql.orm.database_unificado import engine_mysql, mysql_online
 from backend.config.config import settings
-from backend.apis.mysql.orm.database_unificado import mysql_online,engine_mysql
+from backend.models.model_unificado import (
+    ClassificacaoTributariaSvrs,
+    CronogramaTransicaoIbsCbs,
+    Destinatario,
+    Emitente,
+    FinalizarVendaInput,
+    ItemCarrinhoInput,
+    NaturezaOperacao,
+    Nfe,
+    NfeItem,
+    NfeItemImposto,
+    NfeNumeracao,
+    NfePagamento,
+    Produto,
+    agora_iso,
+)
+from backend.suporte.validador_malha_sefaz import garantir_tabela_svrs
+
 SEED_CRONOGRAMA_REFORMA = [
     (2026, "Ano Teste (0,1% IBS + 0,9% CBS Informativo)", "0.1000", "0.0000", "0.9000", "0.00", 0, 0),
-    (2027, "Cobranca CBS Integral + Extincao PIS/COFINS",   "0.0500", "0.0500", "8.8000", "0.00", 1, 1),
-    (2028, "Consolidacao CBS + IBS Teste 0,1%",            "0.0500", "0.0500", "8.8000", "0.00", 1, 1),
-    (2029, "Transicao 10% IBS / Reducao 10% ICMS",         "1.7000", "0.2000", "8.8000", "10.00", 1, 1),
-    (2030, "Transicao 20% IBS / Reducao 20% ICMS",         "3.4000", "0.4000", "8.8000", "20.00", 1, 1),
-    (2031, "Transicao 30% IBS / Reducao 30% ICMS",         "5.1000", "0.6000", "8.8000", "30.00", 1, 1),
-    (2032, "Transicao 40% IBS / Reducao 40% ICMS",         "6.8000", "0.8000", "8.8000", "40.00", 1, 1),
-    (2033, "Vigencia Integral IBS/CBS - Extincao ICMS",    "17.0000", "2.0000", "8.8000", "100.00", 1, 1),
+    (2027, "Cobranca CBS Integral + Extincao PIS/COFINS",   "0.0500", "0.0500", "9.5000", "0.00", 1, 1),
+    (2028, "Consolidacao CBS + IBS Teste 0,1%",            "0.0500", "0.0500", "9.5000", "0.00", 1, 1),
+    (2029, "Transicao 10% IBS / Reducao 10% ICMS",         "1.7000", "0.2000", "9.5000", "10.00", 1, 1),
+    (2030, "Transicao 20% IBS / Reducao 20% ICMS",         "3.4000", "0.4000", "9.5000", "20.00", 1, 1),
+    (2031, "Transicao 30% IBS / Reducao 30% ICMS",         "5.1000", "0.6000", "9.5000", "30.00", 1, 1),
+    (2032, "Transicao 40% IBS / Reducao 40% ICMS",         "6.8000", "0.8000", "9.5000", "40.00", 1, 1),
+    (2033, "Vigencia Integral IBS/CBS - Extincao ICMS",    "17.0000", "2.0000", "9.5000", "100.00", 1, 1),
 ]
 
 
@@ -48,8 +61,6 @@ def _obter_natureza(session: Session, codigo: str) -> Optional[NaturezaOperacao]
         return session.exec(select(NaturezaOperacao).where(NaturezaOperacao.codigo == codigo)).first()
     except Exception:
         return None
-
-
 def simular_item_cupom(
     session: Session,
     item_in: ItemCarrinhoInput,
@@ -114,7 +125,6 @@ def simular_item_cupom(
     v_icms = (v_prod * (p_icms / Decimal("100.00"))).quantize(Decimal("1.00"))
     v_pis = (v_prod * (p_pis / Decimal("100.00"))).quantize(Decimal("1.00"))
     v_cofins = (v_prod * (p_cofins / Decimal("100.00"))).quantize(Decimal("1.00"))
-
     nao_tributar_iva = eh_bonif or (nat_op is not None and int(nat_op.tributar_ibscbs) == 0)
     usar_vbc_mercado = (nat_op is not None and int(nat_op.usar_valor_mercado_vbc) == 1 and preco_cad > Decimal("0.00"))
 
@@ -170,11 +180,17 @@ def simular_item_cupom(
     v_ibs = v_ibs_uf + v_ibs_mun
     v_cbs = (v_bc_ibscbs * (p_cbs_efet / Decimal("100.00"))).quantize(Decimal("1.00"))
 
+    tp_regim_ibscbs = str(getattr(emitente, "tpregim_ibscbs", None) or "1").strip()
+    cativsn_item = str(getattr(produto, "cativsn", None) or getattr(emitente, "cativsn", None) or "1").strip()
+    p_ibs_sn = Decimal(str(getattr(produto, "ibs_psn", None) or "0.0000"))
+    p_cbs_sn = Decimal(str(getattr(produto, "cbs_psn", None) or "0.0000"))
+    v_ibs_sn = (v_bc_ibscbs * p_ibs_sn / Decimal("100.00")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    v_cbs_sn = (v_bc_ibscbs * p_cbs_sn / Decimal("100.00")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
     p_fed = Decimal(str(produto.ibpt_fed or "0"))
     p_est = Decimal(str(produto.ibpt_est or "0"))
     v_fed = (v_liquido_item * (p_fed / Decimal("100.00"))).quantize(Decimal("1.00"))
     v_est = (v_liquido_item * (p_est / Decimal("100.00"))).quantize(Decimal("1.00"))
-
     cfop_final = nat_op.cfop_padrao if (nat_op and (natureza_codigo != "VENDA" or eh_bonif)) else produto.cfop_padrao
 
     return {
@@ -204,11 +220,12 @@ def simular_item_cupom(
         "IBSCBS": {
             "CST": cst_ibscbs, "cClassTrib": cclasstrib, "pRedAliq": p_red, "vBC": v_bc_ibscbs,
             "pIBS": p_ibs_uf + p_ibs_mun, "pIBSUF": p_ibs_uf, "vIBSUF": v_ibs_uf,
-            "pIBSMun": p_ibs_mun, "vIBSMun": v_ibs_mun, "vIBS": v_ibs, "pCBS": p_cbs, "vCBS": v_cbs
+            "pIBSMun": p_ibs_mun, "vIBSMun": v_ibs_mun, "vIBS": v_ibs, "pCBS": p_cbs, "vCBS": v_cbs,
+            "tpRegimIBSCBS": tp_regim_ibscbs, "cAtivSN": cativsn_item,
+            "pIBSSN": p_ibs_sn, "vIBSSN": v_ibs_sn, "pCBSSN": p_cbs_sn, "vCBSSN": v_cbs_sn,
         },
         "ibpt": {"vFed": v_fed, "vEst": v_est}
     }
-
 def gravar_venda_fiscal(session: Session, dados: FinalizarVendaInput, itens_calc: List[Dict[str, Any]]) -> str:
     emitente = session.exec(select(Emitente)).first()
     if not emitente:
@@ -274,7 +291,6 @@ def gravar_venda_fiscal(session: Session, dados: FinalizarVendaInput, itens_calc
         session.add(num_ctrl)
         session.flush()
 
-    # Antes de incrementar num_ctrl.ultimo_nnf += 1:
     if settings.DB_MODE in ("hybrid", "mysql") and engine_mysql and mysql_online():
         try:
             with Session(engine_mysql) as s_my:
@@ -290,10 +306,9 @@ def gravar_venda_fiscal(session: Session, dados: FinalizarVendaInput, itens_calc
                 if num_my and int(num_my.ultimo_nnf or 0) > int(num_ctrl.ultimo_nnf or 0):
                     num_ctrl.ultimo_nnf = int(num_my.ultimo_nnf)
         except Exception:
-            pass  # Se a rede falhar na hora, segue com a numeração local normalmente
+            pass
 
     serie_ativa = num_ctrl.serie
-
     num_ctrl.ultimo_nnf += 1
     num_ctrl.atualizado_em = agora_iso()
     session.add(num_ctrl)
@@ -336,16 +351,22 @@ def gravar_venda_fiscal(session: Session, dados: FinalizarVendaInput, itens_calc
     )
     session.add(nova_nfe)
     session.flush()
-
     for idx, item in enumerate(itens_calc, start=1):
         v_desc_it = item.get("vDesc", Decimal("0.00"))
+        ibscbs_it = item.get("IBSCBS", {})
         nfe_item = NfeItem(
             nfe_id=nova_nfe.id, produto_id=item["produto_uuid"], nitem=idx,
             cprod=item["id_produto"], cean=item["cean"], xprod=item["nome_produto"],
             ncm=item["ncm"], cest=item["cest"], cfop=item["cfop"], ucom=item["uCom"],
             qcom=item["qCom"], vuncom=item["vUnCom"], vprod=item["vProd"],
             vdesc=v_desc_it, ceantrib=item["cean"], utrib=item["uCom"], qtrib=item["qCom"],
-            vuntrib=item["vUnCom"], vitem=item["vProd"] - v_desc_it
+            vuntrib=item["vUnCom"], vitem=item["vProd"] - v_desc_it,
+            tpregim_ibscbs=ibscbs_it.get("tpRegimIBSCBS"),
+            cativsn=ibscbs_it.get("cAtivSN"),
+            ibs_psn=ibscbs_it.get("pIBSSN", Decimal("0.0000")),
+            ibs_vibssn=ibscbs_it.get("vIBSSN", Decimal("0.00")),
+            cbs_psn=ibscbs_it.get("pCBSSN", Decimal("0.0000")),
+            cbs_vcbssn=ibscbs_it.get("vCBSSN", Decimal("0.00")),
         )
         session.add(nfe_item)
         session.flush()
@@ -382,7 +403,6 @@ def gravar_venda_fiscal(session: Session, dados: FinalizarVendaInput, itens_calc
             prod_estoque.atualizado_em = agora_iso()
             session.add(prod_estoque)
 
-
     for pag in dados.pagamentos:
         session.add(NfePagamento(
             nfe_id=nova_nfe.id, tpag=pag.tpag, vpag=pag.vpag,
@@ -391,6 +411,28 @@ def gravar_venda_fiscal(session: Session, dados: FinalizarVendaInput, itens_calc
 
     session.commit()
     return nova_nfe.id
+
+def preencher_tributacao_sn_produto(session: Session, prod: Produto, emitente: Optional[Emitente] = None) -> None:
+    """Preenche automaticamente cativsn, ibs_psn e cbs_psn de um produto novo conforme NCM e ano atual."""
+    emit = emitente or session.exec(select(Emitente)).first()
+    reg_ano = obter_parametros_ano_reforma(session)
+    enq = classificar_ncm_lc214(session, prod.ncm)
+
+    p_red = Decimal(str(prod.ibscbs_pred or enq["pred"] or "0"))
+    cst_atual = str(prod.ibscbs_cst or enq["cst"] or "000").zfill(3)
+
+    if not getattr(prod, "cativsn", None):
+        prod.cativsn = str(getattr(emit, "cativsn", None) or "1").strip()
+
+    if int(prod.ind_monofasico or 0) == 1 or cst_atual in ("400", "410") or p_red >= Decimal("100"):
+        prod.ibs_psn = Decimal("0.0000")
+        prod.cbs_psn = Decimal("0.0000")
+    else:
+        aliq_ibs_base = Decimal(str(reg_ano.p_ibs_uf_ref or "0")) + Decimal(str(reg_ano.p_ibs_mun_ref or "0"))
+        aliq_cbs_base = Decimal(str(reg_ano.p_cbs_ref or "0"))
+        fator = (Decimal("100.0000") - p_red) / Decimal("100.0000")
+        prod.ibs_psn = (aliq_ibs_base * fator).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+        prod.cbs_psn = (aliq_cbs_base * fator).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
 def classificar_ncm_lc214(session: Session, ncm: str) -> Dict[str, Any]:
     ncm_limpo = "".join(filter(str.isdigit, str(ncm or "")))

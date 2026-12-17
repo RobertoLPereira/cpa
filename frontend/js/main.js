@@ -43,6 +43,11 @@ import "./retaguarda/inventariocbs/inventario-cbs-detalhe.js";
 import "./retaguarda/inventariocbs/inventario-cbs.js";
 import "./retaguarda/sped_fiscal/sped-fiscal.js";
 import "./retaguarda/pardigital/pardigital.js";
+import "./retaguarda/precificacao/precificacao-rt.js";
+import "./retaguarda/precificacao/precificacao-rt-cadastros.js";
+import "./retaguarda/servico/ordem-servico.js";
+import "./retaguarda/servico/catalogo-servicos.js";
+import "./retaguarda/servico/parametros-nfse.js";
 import "./ui/ajuda-sistema.js";
 
 

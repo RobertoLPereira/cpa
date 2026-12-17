@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     fusoHorario: str = "-03:00"
     intervaloCaptura: int = 3
     FORCAR_CONTINGENCIA: bool = False
+    ATIVAR_LEIAUTE_SN_2027: bool = False
+    
     model_config = SettingsConfigDict(
         env_file=str(APP_ROOT / ".env"),
         env_file_encoding="utf-8",

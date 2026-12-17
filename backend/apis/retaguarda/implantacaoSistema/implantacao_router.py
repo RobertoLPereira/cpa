@@ -14,6 +14,11 @@ from backend.models.model_unificado import (
     RegraIbscbsNcm,
     Usuario,
 )
+from backend.models.ordem_servico_models import (
+    CatalogoOficialLc116Nbs,
+    ParametroNfseMunicipio,
+    Servico,
+)
 
 router = APIRouter(prefix="/retaguarda/instalacao/implantacao", tags=["Retaguarda - Assistente Implantação"])
 
@@ -35,7 +40,7 @@ def obter_checklist_implantacao(session: Session = Depends(get_session)):
         {
             "ordem": 1,
             "titulo": "Dados da Loja (Emitente) & Certificado / CSC",
-            "descricao": "Cadastra CNPJ, IE, endereço, regime (CRT) e CSC. Pode ser feito importando o 1º XML de compra ou manualmente.",
+            "descricao": "Cadastra CNPJ, IE, endereço, regime (CRT) e CSC. Pode ser feito importando o 1º XML de compra ou manualmente. Baixe uma nota fiscal de Compra onde sua empresa é o destinatário em formato XML",
             "concluido": emitente is not None,
             "detalhe": f"{emitente.xnome} (CNPJ: {emitente.cnpj})" if emitente else "Pendente: nenhum emitente cadastrado",
             "acao_label": "Importar 1º XML",
@@ -46,7 +51,7 @@ def obter_checklist_implantacao(session: Session = Depends(get_session)):
         {
             "ordem": 2,
             "titulo": "Carga Tabela Oficial SVRS (cClassTrib)",
-            "descricao": "Importa os códigos oficiais de classificação tributária IBS/CBS (tabela-cclasstrib CSV).",
+            "descricao": "Importa os códigos oficiais de classificação tributária IBS/CBS (tabela-cclasstrib CSV). Baixe em https://nfsedownloader.com.br",
             "concluido": qtd_svrs > 15,
             "detalhe": f"{qtd_svrs} classificações SVRS carregadas",
             "acao_label": "Importar CCLASStRIB (CSV)",
@@ -55,7 +60,7 @@ def obter_checklist_implantacao(session: Session = Depends(get_session)):
         {
             "ordem": 3,
             "titulo": "Carga Base Mestra NCM (TIPI + IBPT + NESH)",
-            "descricao": "Alimenta a inteligência fiscal de NCMs, alíquotas IPI e carga tributária aproximada. Baixe a tabela TIPI,IBPT e NESH do site oficial",
+            "descricao": "Alimenta a inteligência fiscal de NCMs, alíquotas IPI e carga tributária aproximada. Baixe a tabela TIPI, IBPT e NESH do site oficial da Receita Federal e Portal Único Siscomex.",
             "concluido": qtd_tipi_ibpt > 0,
             "detalhe": f"{qtd_tipi_ibpt} NCMs indexados na base mestra",
             "acao_label": "Importar TIPI / IBPT",
@@ -93,6 +98,41 @@ def obter_checklist_implantacao(session: Session = Depends(get_session)):
             "acao_sec_js": "window.retImportaNFeCompra.sincronizarAgora()",
         },
     ]
+
+    # Etapas NFS-e & Serviços (exibidas sempre para Oficina/OS e Saúde, ou quando houver serviços)
+    ramo_atual = (getattr(emitente, "ramo_atividade", "COMERCIO") or "COMERCIO").upper()
+    if ramo_atual in ("OFICINA_OS", "SERVICOS_SAUDE"):
+        param_nfse = session.exec(
+            select(ParametroNfseMunicipio).where(
+                ParametroNfseMunicipio.cmun == (emitente.cmun if emitente else ""),
+                ParametroNfseMunicipio.ativo == 1,
+            )
+        ).first() if emitente else None
+
+        etapas.append({
+            "ordem": len(etapas) + 1,
+            "titulo": "Parâmetros Municipais da NFS-e (Provedor ADN / ABRASF & Série RPS)",
+            "descricao": "Define o provedor da prefeitura (Nacional ADN, ABRASF, IPM ou Betha), URLs e numeração sequencial de RPS/DPS.",
+            "concluido": bool(param_nfse),
+            "detalhe": f"Configurado para {param_nfse.municipio}/{param_nfse.uf} ({param_nfse.provedor_nfse} — Últ. RPS: {param_nfse.ultimo_rps})" if param_nfse else "Município ainda não parametrizado para NFS-e.",
+            "acao_label": "🏛️ Config. NFS-e",
+            "acao_js": "window.retParamNfse.abrir()",
+        })
+
+        qtd_oficial_nbs = session.exec(select(func.count()).select_from(CatalogoOficialLc116Nbs)).one()
+        qtd_servicos = session.exec(select(func.count()).select_from(Servico).where(Servico.ativo == 1)).one()
+
+        etapas.append({
+            "ordem": len(etapas) + 1,
+            "titulo": "Tabela Oficial LC 116 × NBS & Catálogo de Serviços",
+            "descricao": "Importe a tabela oficial Anexo B (LC 116 / NBS / cClassTrib) e cadastre os serviços prestados pela empresa. Baixe a tabela em Exemplo:(https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexo_viii-tabela-correlacao-v01-02-00-20261026.x)",
+            "concluido": qtd_oficial_nbs > 0 and qtd_servicos > 0,
+            "detalhe": f"Tabela Oficial: {qtd_oficial_nbs} itens LC 116/NBS | Catálogo: {qtd_servicos} serviço(s) ativo(s)",
+            "acao_label": "⚙️ Importar LC 116 / NBS",
+            "acao_js": "window.retOS.abrirTabelaCorrelacaoCnae()",
+            "acao_sec_label": "📋 Catálogo Serviços",
+            "acao_sec_js": "window.retOS.abrirCatalogoServicos()",
+        })
 
     concluidas = sum(1 for e in etapas if e["concluido"])
     return {

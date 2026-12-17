@@ -113,6 +113,17 @@ class Emitente(SQLModel, table=True):
     csc_id: Optional[str] = Field(default=None, max_length=6)
     csc_token: Optional[str] = Field(default=None, max_length=36)
     atualizado_em: str = Field(default_factory=agora_iso, max_length=25)
+    tpregim_ibscbs: Optional[str] = Field(default="1", max_length=2)  # Ex: 1 = Apuração pelo Simples Nacional | 2 = Regime Regular
+    cativsn: Optional[str] = Field(default="1", max_length=4)         # Código de Atividade do Simples Nacional (Anexo I, II, III...)
+    im: Optional[str] = Field(default=None, max_length=20)
+    cnae: Optional[str] = Field(default=None, max_length=7)
+    ramo_atividade: Optional[str] = Field(default=None, max_length=25)  # COMERCIO | OFICINA_OS | SERVICOS_SAUDE
+    despesas_operacionais_padrao_pct: Decimal = Field(
+        sa_column=Column(Numeric(7, 2), nullable=False, default=Decimal("15.00"))
+    )
+    margem_lucro_padrao_pct: Decimal = Field(
+        sa_column=Column(Numeric(7, 2), nullable=False, default=Decimal("15.00"))
+    )
 
 class Destinatario(SQLModel, table=True):
     __tablename__ = "destinatario"
@@ -171,6 +182,11 @@ class Produto(SQLModel, table=True):
     produto_unitario_id: Optional[str] = Field(default=None, max_length=36)
     preco_custo: Decimal = Field(sa_column=Column(Numeric(15, 10), nullable=False, default=Decimal("0")))
     custo_medio: Decimal = Field(sa_column=Column(Numeric(15, 10), nullable=False, default=Decimal("0")))
+    # 2. Na classe Produto (exceção opcional por item):
+    cativsn: Optional[str] = Field(default=None, max_length=4)
+    ibs_psn: Decimal = Field(default=Decimal("0.0000"), max_digits=7, decimal_places=4)  # Alíquota IBS Simples Nacional (2027)
+    cbs_psn: Decimal = Field(default=Decimal("0.0000"), max_digits=7, decimal_places=4)  # Alíquota CBS Simples Nacional (2027)
+
 
 # =====================================================================
 # 3. DOCUMENTO FISCAL E CONTROLE DE NUMERAÇÃO
@@ -273,6 +289,12 @@ class NfeItem(SQLModel, table=True):
     indtot: str = Field(default="1", max_length=1)
     vitem: Decimal = Field(sa_column=Column(Numeric(15, 2)))
     vdesc: Decimal = Field(sa_column=Column(Numeric(15, 2), default=Decimal("0.00")))
+    tpregim_ibscbs: Optional[str] = Field(default=None, max_length=2)
+    cativsn: Optional[str] = Field(default=None, max_length=4)
+    ibs_psn: Decimal = Field(default=Decimal("0.0000"), max_digits=7, decimal_places=4)
+    ibs_vibssn: Decimal = Field(default=Decimal("0.00"), max_digits=15, decimal_places=2)
+    cbs_psn: Decimal = Field(default=Decimal("0.0000"), max_digits=7, decimal_places=4)
+    cbs_vcbssn: Decimal = Field(default=Decimal("0.00"), max_digits=15, decimal_places=2)
 
 class NfeItemImposto(SQLModel, table=True):
     __tablename__ = "nfe_item_imposto"

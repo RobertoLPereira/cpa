@@ -36,6 +36,7 @@ from backend.apis.retaguarda.nfe_saida_routes import router as nfe_saida_router
 from backend.apis.retaguarda.NfeNumeracao.numeracao_router import router as nfeNumeracao_router
 from backend.apis.retaguarda.pacote_contador_routes import router as pacote_contador_router
 from backend.apis.retaguarda.pardigital_router import router as pardigital_router
+from backend.apis.retaguarda.precificacao.precificacao_router import precificacao_router
 from backend.apis.retaguarda.radar_compras_routes import router as radar_router
 from backend.apis.retaguarda.relatorio_notas_routes import router as relatorio_notas_router
 from backend.apis.retaguarda.sped_fiscal_router import router as sped_fiscal_router
@@ -45,7 +46,8 @@ from backend.config.config import APP_ROOT, settings
 from backend.models.model_unificado import Produto, agora_iso
 from gerador.gerador_crud_routes import gerador_crud_router
 from gerador.gerar_todos_model import gerador_router
-#from backend.apis.retaguarda.financeiro_routes import router as financeiro_router
+from backend.apis.retaguarda.servico.ordem_servico_router import os_router
+from backend.apis.emitente_routes import emitente_router
 
 def _loop_worker_contingencia() -> None:
     time.sleep(15)
@@ -184,6 +186,7 @@ def buscar_produtos_pdv(q: str = "", session: Session = Depends(get_session)):
 
 # --- 1. OPERAÇÃO PDV & AUTENTICAÇÃO ---
 app.include_router(usuario_router, tags=["1. Operação PDV"])
+app.include_router(emitente_router, prefix="/api/v1/caixa", tags=["1. Operação PDV"])
 app.include_router(caixa_router, tags=["1. Operação PDV"])
 app.include_router(pardigital_router, prefix="/api/v1", tags=["1. Operação PDV"])
 
@@ -196,7 +199,7 @@ app.include_router(malha_router, tags=["2. Gerencial & Suprimentos"])
 app.include_router(radar_router, tags=["2. Gerencial & Suprimentos"])
 app.include_router(cotacao_router, tags=["2. Gerencial & Suprimentos"])
 app.include_router(contas_pagar, prefix="/api/v1", tags=["2. Gerencial & Suprimentos"])
-
+app.include_router(precificacao_router, tags=["2. Gerencial & Suprimentos"])
 # --- 3. MÓDULO CONTÁBIL & FISCAL ---
 app.include_router(nfe_saida_router, tags=["3. Contábil & Fiscal"])
 app.include_router(relatorio_notas_router, tags=["3. Contábil & Fiscal"])
@@ -211,6 +214,8 @@ app.include_router(sped_fiscal_router, prefix="/api/v1", tags=["3. Contábil & F
 app.include_router(implantacao_router, prefix="/api/v1", tags=["4. Suporte TI & Setup"])
 app.include_router(nfeNumeracao_router, tags=["4. Suporte TI & Setup"])
 app.include_router(usuarios_router, tags=["4. Suporte TI & Setup"])
+# --- 5. Serviços
+app.include_router(os_router, tags=["2. Gerencial & Suprimentos"])
 
 if getattr(settings, "DEBUG", False):
     app.include_router(gerador_router, tags=["4. Suporte TI & Setup (Dev)"])

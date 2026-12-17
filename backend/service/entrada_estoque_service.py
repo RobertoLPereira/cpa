@@ -2,14 +2,18 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, Optional
 from sqlmodel import Session, select
+
+from backend.apis.caixa_service import classificar_ncm_lc214, preencher_tributacao_sn_produto
 from backend.config.config import settings
-from backend.models.model_unificado import Emitente, Produto, agora_iso
 from backend.models.model_unificado import (
+    Emitente,
     Fornecedor,
     NfeEntrada,
     NfeEntradaDuplicata,
     NfeEntradaItem,
+    Produto,
     ProdutoFornecedor,
+    agora_iso,
 )
 
 CNPJ_NOSSA_LOJA = settings.CNPJ_NOSSA_LOJA
@@ -32,14 +36,9 @@ class EntradaEstoqueService:
 
     @staticmethod
     def extrair_fator_descricao(xprod: str) -> Optional[Decimal]:
-        """
-        Detecta padrões comerciais de embalagem na descrição (ex: '12X500GR', '20X500G', 'C/12', 'CX 24')
-        quando o fornecedor emite qCom == qTrib no XML.
-        """
         if not xprod:
             return None
         texto = xprod.upper()
-        # Padrões como 12X500GR, 20X500G, 40X130G, 12X1L, 6X2L, C/12, C/ 24, CX 12, FD 6
         padroes = [
             r'\b(\d{1,3})\s*[Xx]\s*\d+(?:[.,]\d+)?\s*(?:G|GR|GRS|KG|ML|L|LT|UN|UND)\b',
             r'\b(?:C/|COM\s+|CX\s*|FD\s*|DP\s*|PCT\s*)(\d{1,3})\b',
@@ -54,7 +53,6 @@ class EntradaEstoqueService:
 
     @staticmethod
     def derivar_gtin13_de_gtin14(gtin14: Optional[str]) -> Optional[str]:
-        """Converte GTIN-14 (DUN-14) no GTIN-13 unitário recalculando o dígito verificador Módulo 10."""
         if not gtin14 or len(gtin14) != 14 or not gtin14.isdigit():
             return None
         base12 = gtin14[1:13]
@@ -67,7 +65,6 @@ class EntradaEstoqueService:
         if cfop_compra in ("5401", "5403", "5405", "6401", "6403") or icms_cst in ("60", "500"):
             return "5405"
         return "5102"
-
     def importar_nota(self, dados_xml: Dict[str, Any]) -> NfeEntrada:
         chnfe = dados_xml["chnfe"]
         dest = dados_xml["destinatario"]
@@ -147,7 +144,6 @@ class EntradaEstoqueService:
             self.session.add(forn)
             self.session.flush()
         return forn
-
     def _processar_item(self, entrada_id: str, fornecedor_id: str, item: Dict[str, Any]) -> None:
         pf = self.session.exec(
             select(ProdutoFornecedor).where(
@@ -164,13 +160,12 @@ class EntradaEstoqueService:
                 fator_desc = self.extrair_fator_descricao(item["xprod"])
                 if fator_desc:
                     fator = fator_desc
-                    
+
         qtd_un = (item["qcom"] * fator).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
         custo_total = item["vprod"] + item["vfrete"] + item["vseg"] + item["voutro"] + item["ipi_vipi"] + item["icms_vicmsst"] - item["vdesc"]
         custo_unit = (custo_total / qtd_un).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP) if qtd_un > 0 else Decimal("0")
 
         ucom, ean_cx, ean_un = item["ucom"], item["cean"], item["ceantrib"]
-        # Se o fornecedor repetiu o GTIN-14 no cEANTrib ou não enviou GTIN-13 unitário, deriva automaticamente
         if ean_un and len(ean_un) == 14:
             if not ean_cx:
                 ean_cx = ean_un
@@ -179,7 +174,6 @@ class EntradaEstoqueService:
         if ucom in UNIDADES_AGRUPADAS and not ean_un and ean_cx and len(ean_cx) == 14:
             ean_un = self.derivar_gtin13_de_gtin14(ean_cx)
 
-        # REGRA DUPLA: Sempre que vier em embalagem agrupada (CX, FD, DP, etc.), cria Unidade + Caixa/Fardo
         if ucom in UNIDADES_AGRUPADAS:
             un_final = item["utrib"] if item["utrib"] not in UNIDADES_AGRUPADAS else "UN"
             ean_unit_final = ean_un if (ean_un and ean_un != ean_cx) else None
@@ -193,11 +187,13 @@ class EntradaEstoqueService:
             sufixo = f" ({ucom} {qtd_label})"
             nome_cx = f"{item['xprod'][:120 - len(sufixo)]}{sufixo}"
             self._upsert_produto(
-                item, f"{item['cprod']}-{ucom}", ean_cx, nome_cx, ucom, Decimal("0"), custo_cx, fator, prod_un.id)
+                item, f"{item['cprod']}-{ucom}", ean_cx, nome_cx, ucom, Decimal("0"), custo_cx, fator, prod_un.id
+            )
         else:
             ean_final = ean_cx or ean_un
             prod_un, cm_ant, cm_novo = self._upsert_produto(
-                item, item["cprod"], ean_final, item["xprod"], ucom, qtd_un, custo_unit, fator, None)
+                item, item["cprod"], ean_final, item["xprod"], ucom, qtd_un, custo_unit, fator, None
+            )
 
         if pf:
             pf.produto_id = prod_un.id
@@ -269,8 +265,6 @@ class EntradaEstoqueService:
             stmt = select(Produto).where(Produto.cprod == cprod)
         prod = self.session.exec(stmt).first()
 
-        prod = self.session.exec(stmt).first()
-
         if prod:
             cm_ant = prod.custo_medio or custo_unit
             est_ant = prod.estoque_atual or Decimal("0")
@@ -285,6 +279,11 @@ class EntradaEstoqueService:
                 prod.produto_unitario_id = produto_unitario_id
             prod.atualizado_em = agora_iso()
             return prod, cm_ant, cm_novo
+
+        enq_ncm = classificar_ncm_lc214(self.session, item["ncm"])
+        cst_ibscbs = item["ibscbs_cst"] if item.get("ibscbs_cst") not in (None, "", "000") else enq_ncm["cst"]
+        cclass_ibscbs = item["ibscbs_cclasstrib"] if item.get("ibscbs_cclasstrib") not in (None, "", "000001") else enq_ncm["cclasstrib"]
+        pred_ibscbs = Decimal(str(enq_ncm["pred"]))
 
         preco_venda = (custo_unit * self.margem_lucro).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         novo_prod = Produto(
@@ -312,11 +311,13 @@ class EntradaEstoqueService:
             pis_ppis=item["pis_ppis"],
             cofins_cst=item["cofins_cst"],
             cofins_pcofins=item["cofins_pcofins"],
-            ibscbs_cst=item["ibscbs_cst"],
-            ibscbs_cclasstrib=item["ibscbs_cclasstrib"],
-            ibs_pibsuf=item["ibs_pibsuf"],
-            cbs_pcbs=item["cbs_pcbs"],
-            )
+            ibscbs_cst=cst_ibscbs,
+            ibscbs_cclasstrib=cclass_ibscbs,
+            ibscbs_pred=pred_ibscbs,
+            ibs_pibsuf=item["ibs_pibsuf"] or Decimal("0.1000"),
+            cbs_pcbs=item["cbs_pcbs"] or Decimal("0.9000"),
+        )
+        preencher_tributacao_sn_produto(self.session, novo_prod)
         self.session.add(novo_prod)
         self.session.flush()
         return novo_prod, Decimal("0.000000"), custo_unit

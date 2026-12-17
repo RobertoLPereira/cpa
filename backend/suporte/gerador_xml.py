@@ -113,6 +113,7 @@ def gerar_xml_nfe(nfe_id: str, session: Session, salvar_arquivo: bool = False) -
 
     emit_row = session.exec(text("SELECT * FROM emitente WHERE id = :id"), params={"id": nfe['emitente_id']}).first()
     emit = _row_to_dict(emit_row)
+
     # Busca verproc na tabela 'pardigital' para preencher a tag <verProc> do cabeçalho
     par_row = session.exec(
         text("SELECT verproc FROM pardigital WHERE emitente_id = :eid LIMIT 1"),
@@ -122,18 +123,25 @@ def gerar_xml_nfe(nfe_id: str, session: Session, salvar_arquivo: bool = False) -
         nfe["verproc"] = str(par_row.verproc).strip()
     elif not nfe.get("verproc"):
         nfe["verproc"] = "PDV_REFORMA_1.0"
-        
+
     dest = None
     if nfe['destinatario_id']:
         dest_row = session.exec(text("SELECT * FROM destinatario WHERE id = :id"), params={"id": nfe['destinatario_id']}).first()
         dest = _row_to_dict(dest_row)
+
+    ano_emissao = int(str(nfe.get("dhemi") or "2026")[:4])
 
     itens_rows = session.exec(text("""
         SELECT i.*, imp.* FROM nfe_item i
         LEFT JOIN nfe_item_imposto imp ON imp.nfe_item_id = i.id
         WHERE i.nfe_id = :id ORDER BY i.nitem ASC
     """), params={"id": nfe_id}).all()
-    itens = [_row_to_dict(r) for r in itens_rows]
+
+    itens = []
+    for r in itens_rows:
+        item_dict = _row_to_dict(r)
+        item_dict["ano_emissao"] = ano_emissao
+        itens.append(item_dict)
 
     dups_rows = session.exec(text("SELECT * FROM nfe_duplicata WHERE nfe_id = :id ORDER BY ndup ASC"), params={"id": nfe_id}).all()
     dups = [_row_to_dict(r) for r in dups_rows]
@@ -156,7 +164,6 @@ def gerar_xml_nfe(nfe_id: str, session: Session, salvar_arquivo: bool = False) -
 
     xml_str = ET.tostring(nfe_root, encoding='unicode')
 
-    # Atualiza chave, dígito verificador e salva o XML gerado na tabela nfe
     session.exec(
         text("UPDATE nfe SET chnfe = :ch, cdv = :dv, xml_completo = :xml WHERE id = :id"),
         params={"ch": chnfe, "dv": cdv, "xml": xml_str, "id": nfe_id}

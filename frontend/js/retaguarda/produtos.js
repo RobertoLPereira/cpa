@@ -5,12 +5,13 @@ import { formatarMoeda } from "../state.js";
 import { analyzeNcm, sugerirNcmPorDescricao, carregarBaseFiscalJson } from "./ncm-setores.js";
 
 function getApiRetaguarda() {
-  return typeof API_URL !== "undefined" ? `${API_URL}/retaguarda/produtos` : "http://localhost:8000/api/v1/retaguarda/produtos";
+  return `${window.API_URL || `${window.location.origin}/api/v1`}/retaguarda/produtos`;
 }
 
 let filtroAtual = "TODOS";
 let listaCache = [];
 let timerBuscaRetaguarda = null;
+
 function destacarTermos(texto, termoBusca) {
   const str = String(texto || "");
   if (!termoBusca) return str;
@@ -29,6 +30,7 @@ function destacarTermos(texto, termoBusca) {
     `<mark style="background:#fde047;color:#0f172a;padding:0 2px;border-radius:2px;">$1</mark>`
   );
 }
+
 export async function abrirCadastroProdutos() {
   carregarBaseFiscalJson();
   const container = document.getElementById("view-modulo-retaguarda");
@@ -40,9 +42,14 @@ export async function abrirCadastroProdutos() {
         <h3 style="color:var(--cor-secundaria); font-size:18px; margin:0;">CADASTRO DE PRODUTOS &amp; TRIBUTAÇÃO</h3>
         <span style="font-size:11px; color:#475569;">Gerenciamento comercial, fiscal atual (ICMS/PIS/COFINS/IBPT) e Reforma Tributária (IBS/CBS)</span>
       </div>
-      <button onclick="window.retProdutos.abrirFormulario(null)" class="btn-pdv" style="height:36px; padding:0 16px; font-size:12px; color:#006600;">
-        + NOVO PRODUTO
-      </button>
+      <div style="display:flex; gap:8px;">
+        <button onclick="window.retProdutos.abrirLoteSn()" class="btn-pdv" style="height:36px; padding:0 14px; font-size:12px; color:#0f766e; font-weight:bold;">
+          ⚡ Aplicar Alíquotas SN em Lote
+        </button>
+        <button onclick="window.retProdutos.abrirFormulario(null)" class="btn-pdv" style="height:36px; padding:0 16px; font-size:12px; color:#006600;">
+          + NOVO PRODUTO
+        </button>
+      </div>
     </div>
 
     <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
@@ -170,7 +177,8 @@ export async function abrirFormularioProduto(produtoId = null) {
     pis_cst: "49", pis_ppis: "0.00", cofins_cst: "49", cofins_pcofins: "0.00",
     ibpt_fed: "0.00", ibpt_est: "0.00",
     ibscbs_cst: "000", ibscbs_cclasstrib: "000001", ibscbs_pred: "0.00",
-    ibs_pibsuf: "0.10", cbs_pcbs: "0.90"
+    ibs_pibsuf: "0.10", cbs_pcbs: "0.90",
+    cativsn: "", ibs_psn: "0.0000", cbs_psn: "0.0000"
   };
 
   if (produtoId) {
@@ -184,6 +192,86 @@ export async function abrirFormularioProduto(produtoId = null) {
   const container = document.getElementById("view-modulo-retaguarda");
   const estiloInput = "width:100%; height:30px; padding:0 6px; border:1px inset #808080; font-weight:bold;";
   const estiloLabel = "display:block; font-size:11px; font-weight:bold; color:var(--cor-primaria); margin-bottom:2px;";
+
+  const htmlAba1 = `
+    <div id="tab-pane-1" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
+      <div><label style="${estiloLabel}">Código Interno (cProd)*</label><input name="cprod" value="${p.cprod || ""}" required style="${estiloInput} background:#ffff99;" /></div>
+      <div><label style="${estiloLabel}">Código Barras (cEAN)</label><input name="cean" value="${p.cean || ""}" style="${estiloInput}" /></div>
+      <div style="grid-column:span 2;"><label style="${estiloLabel}">Descrição do Produto (xProd)*</label><input name="xprod" value="${p.xprod || ""}" required style="${estiloInput} background:#ffff99; text-transform:uppercase;" /></div>
+      <div id="box-sugestao-descricao" style="grid-column:span 4; display:none; padding:10px 12px; background:#0f172a; color:#f8fafc; border:1px solid #10b981; border-radius:6px; font-size:12px;"></div>
+      <div><label style="${estiloLabel}">Unidade Com. (uCom)*</label><input name="ucom" value="${p.ucom || "UN"}" required style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">Preço Venda (vUnCom)*</label><input name="vuncom" type="number" step="0.01" value="${Number(p.vuncom || 0).toFixed(2)}" required style="${estiloInput} background:#ffff99; text-align:right;" /></div>
+      <div><label style="${estiloLabel}">Estoque Atual</label><input name="estoque_atual" type="number" step="0.001" value="${Number(p.estoque_atual || 0).toFixed(3)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">Fator Conversão</label><input name="fator_conversao" type="number" step="0.0001" value="${Number(p.fator_conversao || 1).toFixed(4)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">Unidade Trib. (uTrib)</label><input name="utrib" value="${p.utrib || p.ucom || "UN"}" style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">Valor Unit. Trib. (vUnTrib)</label><input name="vuntrib" type="number" step="0.01" value="${Number(p.vuntrib || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+      <div style="grid-column:span 2;"><label style="${estiloLabel}">EAN Tributável (cEANTrib)</label><input name="ceantrib" value="${p.ceantrib || ""}" style="${estiloInput}" /></div>
+    </div>
+  `;
+  const htmlAba2 = `
+    <div id="tab-pane-2" class="hidden" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
+      <div><label style="${estiloLabel}">NCM (8 dígitos)*</label><input id="inp-prod-ncm" name="ncm" maxlength="8" value="${p.ncm || ""}" required style="${estiloInput} background:#ffff99;" /></div>
+      <div><label style="${estiloLabel}">CEST</label><input name="cest" maxlength="7" value="${p.cest || ""}" style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">CFOP Padrão*</label><input name="cfop_padrao" maxlength="4" value="${p.cfop_padrao || "5102"}" required style="${estiloInput} background:#ffff99;" /></div>
+      <div><label style="${estiloLabel}">Cód. Benefício (cBenef)</label><input name="cbenef" value="${p.cbenef || ""}" style="${estiloInput}" /></div>
+
+      <div style="grid-column:span 4; position:relative;">
+        <label style="${estiloLabel}">🔍 Pesquisar NCM na TIPI 2026 / NESH (digite palavras-chave para refinar):</label>
+        <div style="display:flex; gap:6px;">
+          <input id="inp-busca-ncm-aba2" type="text" autocomplete="off" placeholder="Digite para filtrar automaticamente os NCMs coincidentes..."
+                 style="${estiloInput} background:#fff; color:#000080; flex:1;" />
+          <button type="button" id="btn-abrir-consultor-nesh" class="btn-pdv"
+                  style="height:30px; padding:0 12px; background:#1e293b; color:#38bdf8; border:1px solid #38bdf8; white-space:nowrap;">
+            📘 Tirar Dúvidas (NESH / OMA)
+          </button>
+        </div>
+        <div id="box-resultados-ncm-aba2" style="display:none; position:absolute; left:0; right:0; top:52px; z-index:50; max-height:220px; overflow-y:auto; background:#0f172a; color:#f8fafc; border:2px solid #38bdf8; border-radius:6px; box-shadow:0 12px 28px rgba(0,0,0,0.65);"></div>
+      </div>
+
+      <div id="box-analise-ncm" style="grid-column:span 4; display:none; padding:10px 12px; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:6px; font-size:12px;"></div>
+
+      <div><label style="${estiloLabel}">Origem (icms_orig)</label><input name="icms_orig" maxlength="1" value="${p.icms_orig || "0"}" style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">CST / CSOSN ICMS</label><input name="icms_cst" maxlength="3" value="${p.icms_cst || "102"}" style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">Alíquota ICMS (%)</label><input name="icms_picms" type="number" step="0.01" value="${Number(p.icms_picms || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+      <div>
+        <label style="${estiloLabel}">Monofásico PIS/COFINS?</label>
+        <select name="ind_monofasico" style="${estiloInput}">
+          <option value="0" ${Number(p.ind_monofasico) === 0 ? "selected" : ""}>0 - Não</option>
+          <option value="1" ${Number(p.ind_monofasico) === 1 ? "selected" : ""}>1 - Sim (Monofásico)</option>
+        </select>
+      </div>
+      <div><label style="${estiloLabel}">CST PIS</label><input name="pis_cst" maxlength="2" value="${p.pis_cst || "49"}" style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">Alíquota PIS (%)</label><input name="pis_ppis" type="number" step="0.01" value="${Number(p.pis_ppis || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">CST COFINS</label><input name="cofins_cst" maxlength="2" value="${p.cofins_cst || "49"}" style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">Alíquota COFINS (%)</label><input name="cofins_pcofins" type="number" step="0.01" value="${Number(p.cofins_pcofins || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">IBPT Federal (%)</label><input name="ibpt_fed" type="number" step="0.01" value="${Number(p.ibpt_fed || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">IBPT Estadual (%)</label><input name="ibpt_est" type="number" step="0.01" value="${Number(p.ibpt_est || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+    </div>
+  `;
+  const htmlAba3 = `
+    <div id="tab-pane-3" class="hidden" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:12px;">
+      <div><label style="${estiloLabel}">CST IBS/CBS (ibscbs_cst)</label><input name="ibscbs_cst" maxlength="3" value="${p.ibscbs_cst || "000"}" style="${estiloInput} background:#ffff99;" /></div>
+      <div><label style="${estiloLabel}">Class. Tributária (cClassTrib)</label><input name="ibscbs_cclasstrib" maxlength="6" value="${p.ibscbs_cclasstrib || "000001"}" style="${estiloInput}" /></div>
+      <div><label style="${estiloLabel}">Redução Alíquota (%)</label><input name="ibscbs_pred" type="number" step="0.01" value="${Number(p.ibscbs_pred || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">Alíquota IBS UF (%)</label><input name="ibs_pibsuf" type="number" step="0.01" value="${Number(p.ibs_pibsuf || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">Alíquota CBS (%)</label><input name="cbs_pcbs" type="number" step="0.01" value="${Number(p.cbs_pcbs || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
+
+      <div style="grid-column:span 5; margin-top:6px; padding-top:8px; border-top:1px solid #cbd5e1; font-size:11px; font-weight:bold; color:#0f766e;">
+        Exceção Simples Nacional 2027 (Deixe em branco/0 para herdar a atividade padrão do Emitente)
+      </div>
+      <div style="grid-column:span 3;">
+        <label style="${estiloLabel}">Atividade SN Específica (cAtivSN)</label>
+        <select name="cativsn" style="${estiloInput}">
+          <option value="" ${!p.cativsn ? "selected" : ""}>(Herdar padrão do Emitente)</option>
+          <option value="1" ${String(p.cativsn) === "1" ? "selected" : ""}>1 - Comércio / Revenda (Anexo I)</option>
+          <option value="2" ${String(p.cativsn) === "2" ? "selected" : ""}>2 - Indústria / Fabricação Própria (Anexo II)</option>
+          <option value="3" ${String(p.cativsn) === "3" ? "selected" : ""}>3 - Prestação de Serviços (Anexo III/IV/V)</option>
+        </select>
+      </div>
+      <div><label style="${estiloLabel}">Alíquota IBS SN 2027 (%)</label><input name="ibs_psn" type="number" step="0.0001" value="${Number(p.ibs_psn || 0).toFixed(4)}" style="${estiloInput} text-align:right;" /></div>
+      <div><label style="${estiloLabel}">Alíquota CBS SN 2027 (%)</label><input name="cbs_psn" type="number" step="0.0001" value="${Number(p.cbs_psn || 0).toFixed(4)}" style="${estiloInput} text-align:right;" /></div>
+    </div>
+  `;
 
   container.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #cbd5e1; padding-bottom:8px; margin-bottom:12px;">
@@ -207,77 +295,46 @@ export async function abrirFormularioProduto(produtoId = null) {
         <span style="font-size:11px; color:#cbd5e1;">Preço: <strong id="lbl-ref-preco" style="color:#4ade80;">R$ ${formatarMoeda(p.vuncom || 0)}</strong></span>
       </div>
 
-      <!-- ABA 1 -->
-      <div id="tab-pane-1" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
-        <div><label style="${estiloLabel}">Código Interno (cProd)*</label><input name="cprod" value="${p.cprod || ""}" required style="${estiloInput} background:#ffff99;" /></div>
-        <div><label style="${estiloLabel}">Código Barras (cEAN)</label><input name="cean" value="${p.cean || ""}" style="${estiloInput}" /></div>
-        <div style="grid-column:span 2;"><label style="${estiloLabel}">Descrição do Produto (xProd)*</label><input name="xprod" value="${p.xprod || ""}" required style="${estiloInput} background:#ffff99; text-transform:uppercase;" /></div>
-        <div id="box-sugestao-descricao" style="grid-column:span 4; display:none; padding:10px 12px; background:#0f172a; color:#f8fafc; border:1px solid #10b981; border-radius:6px; font-size:12px;"></div>
-        <div><label style="${estiloLabel}">Unidade Com. (uCom)*</label><input name="ucom" value="${p.ucom || "UN"}" required style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">Preço Venda (vUnCom)*</label><input name="vuncom" type="number" step="0.01" value="${Number(p.vuncom || 0).toFixed(2)}" required style="${estiloInput} background:#ffff99; text-align:right;" /></div>
-        <div><label style="${estiloLabel}">Estoque Atual</label><input name="estoque_atual" type="number" step="0.001" value="${Number(p.estoque_atual || 0).toFixed(3)}" style="${estiloInput} text-align:right;" /></div>
-        <div><label style="${estiloLabel}">Fator Conversão</label><input name="fator_conversao" type="number" step="0.0001" value="${Number(p.fator_conversao || 1).toFixed(4)}" style="${estiloInput} text-align:right;" /></div>
-        <div><label style="${estiloLabel}">Unidade Trib. (uTrib)</label><input name="utrib" value="${p.utrib || p.ucom || "UN"}" style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">Valor Unit. Trib. (vUnTrib)</label><input name="vuntrib" type="number" step="0.01" value="${Number(p.vuntrib || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-        <div style="grid-column:span 2;"><label style="${estiloLabel}">EAN Tributável (cEANTrib)</label><input name="ceantrib" value="${p.ceantrib || ""}" style="${estiloInput}" /></div>
-      </div>
+      ${htmlAba1}
+      ${htmlAba2}
+      ${htmlAba3}
 
-      <!-- ABA 2 -->
-      <div id="tab-pane-2" class="hidden" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">
-        <div><label style="${estiloLabel}">NCM (8 dígitos)*</label><input id="inp-prod-ncm" name="ncm" maxlength="8" value="${p.ncm || ""}" required style="${estiloInput} background:#ffff99;" /></div>
-        <div><label style="${estiloLabel}">CEST</label><input name="cest" maxlength="7" value="${p.cest || ""}" style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">CFOP Padrão*</label><input name="cfop_padrao" maxlength="4" value="${p.cfop_padrao || "5102"}" required style="${estiloInput} background:#ffff99;" /></div>
-        <div><label style="${estiloLabel}">Cód. Benefício (cBenef)</label><input name="cbenef" value="${p.cbenef || ""}" style="${estiloInput}" /></div>
-
-        <!-- Autocomplete Progressivo TIPI 2026 / NESH -->
-        <div style="grid-column:span 4; position:relative;">
-          <label style="${estiloLabel}">🔍 Pesquisar NCM na TIPI 2026 / NESH (digite palavras-chave para refinar, ex: "plantas medicina po"):</label>
-          <button type="button" id="btn-abrir-consultor-nesh" class="btn-pdv"
-                  style="height:30px; padding:0 12px; background:#1e293b; color:#38bdf8; border:1px solid #38bdf8; white-space:nowrap;">
-            📘 Tirar Dúvidas (NESH / OMA)
-          </button>
-          <input id="inp-busca-ncm-aba2" type="text" autocomplete="off" placeholder="Digite para filtrar automaticamente os NCMs coincidentes..."
-                 style="${estiloInput} background:#fff; color:#000080;" />          
-          <div id="box-resultados-ncm-aba2" style="display:none; position:absolute; left:0; right:0; top:50px; z-index:50; max-height:220px; overflow-y:auto; background:#0f172a; color:#f8fafc; border:2px solid #38bdf8; border-radius:6px; box-shadow:0 12px 28px rgba(0,0,0,0.65);"></div>
-        </div>
-
-        <div id="box-analise-ncm" style="grid-column:span 4; display:none; padding:10px 12px; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:6px; font-size:12px;"></div>
-
-        <div><label style="${estiloLabel}">Origem (icms_orig)</label><input name="icms_orig" maxlength="1" value="${p.icms_orig || "0"}" style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">CST / CSOSN ICMS</label><input name="icms_cst" maxlength="3" value="${p.icms_cst || "102"}" style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">Alíquota ICMS (%)</label><input name="icms_picms" type="number" step="0.01" value="${Number(p.icms_picms || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-        <div>
-          <label style="${estiloLabel}">Monofásico PIS/COFINS?</label>
-          <select name="ind_monofasico" style="${estiloInput}">
-            <option value="0" ${Number(p.ind_monofasico) === 0 ? "selected" : ""}>0 - Não</option>
-            <option value="1" ${Number(p.ind_monofasico) === 1 ? "selected" : ""}>1 - Sim (Monofásico)</option>
-          </select>
-        </div>
-        <div><label style="${estiloLabel}">CST PIS</label><input name="pis_cst" maxlength="2" value="${p.pis_cst || "49"}" style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">Alíquota PIS (%)</label><input name="pis_ppis" type="number" step="0.01" value="${Number(p.pis_ppis || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-        <div><label style="${estiloLabel}">CST COFINS</label><input name="cofins_cst" maxlength="2" value="${p.cofins_cst || "49"}" style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">Alíquota COFINS (%)</label><input name="cofins_pcofins" type="number" step="0.01" value="${Number(p.cofins_pcofins || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-        <div><label style="${estiloLabel}">IBPT Federal (%)</label><input name="ibpt_fed" type="number" step="0.01" value="${Number(p.ibpt_fed || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-        <div><label style="${estiloLabel}">IBPT Estadual (%)</label><input name="ibpt_est" type="number" step="0.01" value="${Number(p.ibpt_est || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-      </div>
-
-      <!-- ABA 3 -->
-      <div id="tab-pane-3" class="hidden" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:12px;">
-        <div><label style="${estiloLabel}">CST IBS/CBS (ibscbs_cst)</label><input name="ibscbs_cst" maxlength="3" value="${p.ibscbs_cst || "000"}" style="${estiloInput} background:#ffff99;" /></div>
-        <div><label style="${estiloLabel}">Class. Tributária (cClassTrib)</label><input name="ibscbs_cclasstrib" maxlength="6" value="${p.ibscbs_cclasstrib || "000001"}" style="${estiloInput}" /></div>
-        <div><label style="${estiloLabel}">Redução Alíquota (%)</label><input name="ibscbs_pred" type="number" step="0.01" value="${Number(p.ibscbs_pred || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-        <div><label style="${estiloLabel}">Alíquota IBS UF (%)</label><input name="ibs_pibsuf" type="number" step="0.01" value="${Number(p.ibs_pibsuf || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-        <div><label style="${estiloLabel}">Alíquota CBS (%)</label><input name="cbs_pcbs" type="number" step="0.01" value="${Number(p.cbs_pcbs || 0).toFixed(2)}" style="${estiloInput} text-align:right;" /></div>
-      </div>
-
+      <div style="margin-top:16px; padding-top:10px; border-top:1px solid #cbd5e1; display:flex; justify-content:flex-end; gap:10px;">
         <button type="button" onclick="window.retProdutos.abrirLista()" class="btn-pdv" style="height:36px; width:110px; color:#cc0000;">Cancelar</button>
+        <button type="button" id="btn-simular-rt-produto" class="btn-pdv" style="height:36px; padding:0 14px; color:#1d4ed8; font-size:12px;">
+          🧮 Simular Preço RT
+        </button>
+
         <button type="submit" class="btn-pdv" style="height:36px; width:160px; color:#006600; font-size:13px;">Salvar Produto</button>
       </div>
     </form>
   `;
-    trocarAbaProduto(1);
+  trocarAbaProduto(1);
 
   const formEl = document.getElementById("form-produto-retaguarda");
+  document.getElementById("btn-simular-rt-produto")?.addEventListener("click", () => {
+    if (!window.retPrecificacaoRT?.abrirModalProduto) {
+      return alert("Módulo Simulador RT não carregado.");
+    }
+    window.retPrecificacaoRT.abrirModalProduto(
+      {
+        xprod: formEl.querySelector('[name="xprod"]')?.value,
+        vuncom: formEl.querySelector('[name="vuncom"]')?.value,
+        icms_picms: formEl.querySelector('[name="icms_picms"]')?.value,
+        pis_ppis: formEl.querySelector('[name="pis_ppis"]')?.value,
+        cofins_pcofins: formEl.querySelector('[name="cofins_pcofins"]')?.value,
+        ibscbs_pred: formEl.querySelector('[name="ibscbs_pred"]')?.value,
+        ind_monofasico: formEl.querySelector('[name="ind_monofasico"]')?.value,
+      },
+      (precoCalculado) => {
+        const valFmt = Number(precoCalculado).toFixed(2);
+        formEl.querySelector('[name="vuncom"]').value = valFmt;
+        formEl.querySelector('[name="vuntrib"]').value = valFmt;
+        window._callbackAplicarPrecoProduto = null;
+        document.getElementById("modal-simulador-rt-overlay")?.remove();
+      }
+    );
+  });
   const inpNcm = document.getElementById("inp-prod-ncm");
   const inpXprod = formEl.querySelector('[name="xprod"]');
   const boxAnalise = document.getElementById("box-analise-ncm");
@@ -334,8 +391,6 @@ export async function abrirFormularioProduto(produtoId = null) {
     `;
     document.getElementById("btn-aplicar-sug-ncm").onclick = () => aplicarEnquadramentoNoForm(res, true);
   };
-
-  // Autocomplete Progressivo na Aba 2 (refina conforme o usuário digita)
   const inpBuscaAba2 = document.getElementById("inp-busca-ncm-aba2");
   const boxResAba2 = document.getElementById("box-resultados-ncm-aba2");
   document.getElementById("btn-abrir-consultor-nesh").onclick = () => {
@@ -364,7 +419,7 @@ export async function abrirFormularioProduto(produtoId = null) {
     listaAutocomplete = sugerirNcmPorDescricao(termo, 12);
     if (listaAutocomplete.length === 0) {
       boxResAba2.style.display = "block";
-      boxResAba2.innerHTML = `<div style="padding:10px;font-size:11px;color:#94a3b8;">Nenhum NCM coincidente para "${termo}". Tente outro termo (ex: "plantas", "cha", "preparacoes").</div>`;
+      boxResAba2.innerHTML = `<div style="padding:10px;font-size:11px;color:#94a3b8;">Nenhum NCM coincidente para "${termo}".</div>`;
       return;
     }
     boxResAba2.style.display = "block";
@@ -455,7 +510,6 @@ export async function abrirFormularioProduto(produtoId = null) {
     }
   });
 }
-
 export function trocarAbaProduto(numAba) {
   [1, 2, 3].forEach((n) => {
     const pane = document.getElementById(`tab-pane-${n}`);
@@ -464,16 +518,17 @@ export function trocarAbaProduto(numAba) {
     if (btn) btn.style.background = n === numAba ? "#ffff99" : "";
   });
   const barraRef = document.getElementById("barra-ref-produto");
-    if (barraRef) {
-      barraRef.classList.toggle("hidden", numAba === 1);
-      if (numAba !== 1) {
-        const formEl = document.getElementById("form-produto-retaguarda");
-        document.getElementById("lbl-ref-cprod").innerText = formEl?.querySelector('[name="cprod"]')?.value.trim() || "NOVO";
-        document.getElementById("lbl-ref-xprod").innerText = formEl?.querySelector('[name="xprod"]')?.value.trim().toUpperCase() || "(Sem descrição informada)";
-        document.getElementById("lbl-ref-preco").innerText = `R$ ${formatarMoeda(parseFloat(formEl?.querySelector('[name="vuncom"]')?.value || "0") || 0)}`;
-      }
+  if (barraRef) {
+    barraRef.classList.toggle("hidden", numAba === 1);
+    if (numAba !== 1) {
+      const formEl = document.getElementById("form-produto-retaguarda");
+      document.getElementById("lbl-ref-cprod").innerText = formEl?.querySelector('[name="cprod"]')?.value.trim() || "NOVO";
+      document.getElementById("lbl-ref-xprod").innerText = formEl?.querySelector('[name="xprod"]')?.value.trim().toUpperCase() || "(Sem descrição informada)";
+      document.getElementById("lbl-ref-preco").innerText = `R$ ${formatarMoeda(parseFloat(formEl?.querySelector('[name="vuncom"]')?.value || "0") || 0)}`;
     }
   }
+}
+
 const abrirModalConsultorFiscal = async (ncmInicial = "", termoInicial = "") => {
   let modal = document.getElementById("modal-consultor-nesh");
   if (!modal) {
@@ -493,14 +548,12 @@ const abrirModalConsultorFiscal = async (ncmInicial = "", termoInicial = "") => 
         </div>
         <button type="button" id="btn-fechar-consultor" style="background:#ef4444; color:#fff; border:none; border-radius:4px; padding:4px 10px; cursor:pointer; font-weight:bold;">✕ Fechar</button>
       </div>
-
       <div style="padding:12px 16px; background:#1e293b; display:flex; gap:8px;">
         <input id="inp-duvida-fiscal" type="text" value="${termoInicial}"
                placeholder="Ex: diferenca suco nectar, pao congelado, agua de coco, 20091100..."
                style="flex:1; height:34px; padding:0 10px; border-radius:4px; border:1px solid #38bdf8; background:#0f172a; color:#fff; font-size:12px;" />
         <button type="button" id="btn-executar-duvida" style="height:34px; padding:0 16px; background:#0284c7; color:#fff; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">🔍 Consultar Notas</button>
       </div>
-
       <div id="corpo-consultor-nesh" style="padding:16px; overflow-y:auto; font-size:12px; line-height:1.5;">
         <div style="color:#94a3b8;">Digite uma dúvida ou código NCM acima para consultar as Notas Explicativas (NESH) e Pareceres da OMA.</div>
       </div>
@@ -517,7 +570,7 @@ const abrirModalConsultorFiscal = async (ncmInicial = "", termoInicial = "") => 
     corpo.innerHTML = `<div style="color:#38bdf8;">Consultando NESH e Pareceres OMA no banco...</div>`;
     try {
       const params = new URLSearchParams({ q, ncm: ncmInicial });
-      const resp = await fetch(`${API_URL}/retaguarda/fiscal/consultar-duvida?${params.toString()}`);
+      const resp = await fetch(`${window.API_URL || `${window.location.origin}/api/v1`}/retaguarda/fiscal/consultar-duvida?${params.toString()}`);
       const dados = await resp.json();
       if (!resp.ok) throw new Error(dados.detail || "Erro na consulta.");
 
@@ -549,15 +602,114 @@ const abrirModalConsultorFiscal = async (ncmInicial = "", termoInicial = "") => 
 
   if (ncmInicial || termoInicial) executarConsulta();
 };
-export function fechar() {
-  const modal = document.getElementById("modal-ret-emitente");
-  if (modal) modal.style.display = "none";
+export function abrirModalLoteSn() {
+  let modal = document.getElementById("modal-lote-sn-produtos");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "modal-lote-sn-produtos";
+    modal.style.cssText = "position:fixed; inset:0; background:rgba(2,6,23,0.85); z-index:9800; display:flex; align-items:center; justify-content:center; padding:16px;";
+    document.body.appendChild(modal);
+  }
+
+  modal.style.display = "flex";
+  modal.innerHTML = `
+    <div style="background:#0f172a; color:#f8fafc; border:2px solid #14b8a6; border-radius:8px; width:100%; max-width:520px; padding:18px; box-shadow:0 20px 45px rgba(0,0,0,0.8); font-family:sans-serif;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:10px; margin-bottom:14px;">
+        <strong style="color:#2dd4bf; font-size:14px;">⚡ APLICAR ALÍQUOTAS SN EM LOTE (LC 214/2025)</strong>
+        <button type="button" id="btn-fechar-lote-sn" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:4px 10px; cursor:pointer;">✕</button>
+      </div>
+
+      <p style="font-size:11px; color:#cbd5e1; margin:0 0 12px 0; line-height:1.4;">
+        Calcula automaticamente <b>IBS SN</b> e <b>CBS SN</b> para todo o catálogo respeitando <b>Cesta Básica (0%)</b>, <b>Reduções (30%/60%)</b>, <b>Monofásicos (0%)</b> e <b>Imposto Seletivo / Regra Geral (100%)</b>.
+      </p>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px;">
+        <div>
+          <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:3px;">Ano de Vigência</label>
+          <select id="lote-sn-ano" style="width:100%; height:32px; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:0 6px;">
+            <option value="2027" selected>2027 (Início Cobrança CBS/SN)</option>
+            <option value="2028">2028</option>
+            <option value="2029">2029 (Transição 10%)</option>
+            <option value="2030">2030 (Transição 20%)</option>
+            <option value="2031">2031 (Transição 30%)</option>
+            <option value="2032">2032 (Transição 40%)</option>
+            <option value="2033">2033 (Integral)</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:3px;">Atividade SN Padrão (cAtivSN)</label>
+          <select id="lote-sn-cativ" style="width:100%; height:32px; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:0 6px;">
+            <option value="1" selected>1 - Comércio (Anexo I)</option>
+            <option value="2">2 - Indústria (Anexo II)</option>
+            <option value="3">3 - Serviços (Anexo III/IV/V)</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:3px;">Alíquota Base IBS SN (%)</label>
+          <input id="lote-sn-ibs" type="number" step="0.0001" value="0.0500" style="width:100%; height:32px; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:0 8px; box-sizing:border-box;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:3px;">Alíquota Base CBS SN (%)</label>
+          <input id="lote-sn-cbs" type="number" step="0.0001" value="0.8800" style="width:100%; height:32px; background:#1e293b; color:#fff; border:1px solid #475569; border-radius:4px; padding:0 8px; box-sizing:border-box;" />
+        </div>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:11px; color:#fbbf24; cursor:pointer;">
+        <input id="lote-sn-sobrescrever" type="checkbox" />
+        Sobrescrever produtos que já possuem alíquotas SN preenchidas manualmente
+      </label>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; border-top:1px solid #1e293b; padding-top:12px;">
+        <button type="button" id="btn-cancelar-lote-sn" style="padding:8px 14px; background:#334155; color:#fff; border:none; border-radius:5px; cursor:pointer; font-size:12px;">Cancelar</button>
+        <button type="button" id="btn-confirmar-lote-sn" style="padding:8px 16px; background:#0d9488; color:#fff; border:none; border-radius:5px; font-weight:bold; cursor:pointer; font-size:12px;">⚡ Processar Catálogo Agora</button>
+      </div>
+    </div>
+  `;
+
+  const fechar = () => { modal.style.display = "none"; };
+  document.getElementById("btn-fechar-lote-sn").onclick = fechar;
+  document.getElementById("btn-cancelar-lote-sn").onclick = fechar;
+
+  document.getElementById("btn-confirmar-lote-sn").onclick = async () => {
+    const btn = document.getElementById("btn-confirmar-lote-sn");
+    btn.disabled = true;
+    btn.innerText = "Processando...";
+
+    try {
+      const payload = {
+        ano_vigencia: parseInt(document.getElementById("lote-sn-ano").value, 10),
+        cativsn_padrao: document.getElementById("lote-sn-cativ").value,
+        aliq_ibs_sn_base: parseFloat(document.getElementById("lote-sn-ibs").value || "0"),
+        aliq_cbs_sn_base: parseFloat(document.getElementById("lote-sn-cbs").value || "0"),
+        sobrescrever_manuais: document.getElementById("lote-sn-sobrescrever").checked,
+      };
+      const resp = await fetch(`${getApiRetaguarda()}/regras-ncm/aplicar-sn-lote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "Falha ao processar lote SN.");
+
+      fechar();
+      alert(data.mensagem);
+      await buscarProdutosRetaguarda();
+    } catch (err) {
+      alert("Erro: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "⚡ Processar Catálogo Agora";
+    }
+  };
+  
 }
+
 window.retProdutos = {
-abrirLista: abrirCadastroProdutos,
-buscar: buscarProdutosRetaguarda,
-filtrar: filtrarProdutosRetaguarda,
-abrirFormulario: abrirFormularioProduto,
-excluir: excluirProdutoRetaguarda,
-trocarAba: trocarAbaProduto,
+  abrirLista: abrirCadastroProdutos,
+  buscar: buscarProdutosRetaguarda,
+  filtrar: filtrarProdutosRetaguarda,
+  abrirFormulario: abrirFormularioProduto,
+  excluir: excluirProdutoRetaguarda,
+  trocarAba: trocarAbaProduto,
+  abrirLoteSn : abrirModalLoteSn,
 };
