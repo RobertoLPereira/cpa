@@ -48,6 +48,7 @@ import "./retaguarda/precificacao/precificacao-rt-cadastros.js";
 import "./retaguarda/servico/ordem-servico.js";
 import "./retaguarda/servico/catalogo-servicos.js";
 import "./retaguarda/servico/parametros-nfse.js";
+import "./ui/destinatario/crud-destinatario.js";
 import "./ui/ajuda-sistema.js";
 
 

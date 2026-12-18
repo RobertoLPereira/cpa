@@ -1,4 +1,4 @@
-const CACHE_NAME = "pdv-modular-v70";
+const CACHE_NAME = "pdv-modular-v71";
 const CACHE_PREFIX = "pdv-modular-";
 
 const ASSETS_TO_CACHE = [
@@ -64,7 +64,8 @@ const ASSETS_TO_CACHE = [
   "./js/retaguarda/precificacao/precificacao-rt-cadastros.js",
   "./js/retaguarda/servico/ordem-servico.js",
   "./js/retaguarda/servico/catalogo-servicos.js",
-  "./js/retaguarda/servico/parametros-nfse.js"
+  "./js/retaguarda/servico/parametros-nfse.js",
+  "./js/ui/destinatario/crud-destinatario.js",
 ];
 
 self.addEventListener("install", (e) => {

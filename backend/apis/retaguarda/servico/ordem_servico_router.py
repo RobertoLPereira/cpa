@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 import csv
 import io
 from fastapi import File, UploadFile
+from backend.suporte.NFSe.danfse_pdf import gerar_danfse_a4_bytes
 from backend.models.ordem_servico_models import CatalogoOficialLc116Nbs
 from backend.suporte.NFSe.nfse_emissor import transmitir_nfse_oficial
 from backend.service.OrdemServico.sync_rt_os_service import sincronizar_tabelas_rt_e_os
@@ -838,3 +839,36 @@ async def importar_catalogo_oficial_nbs(arquivo: UploadFile = File(...), session
 
     session.commit()
     return {"mensagem": f"{len(registros_unicos)} correlações oficiais LC 116 × NBS importadas com sucesso!"}
+@os_router.get("/ordens/{os_id}/nfse-xml")
+def baixar_xml_nfse_os(os_id: str, session: Session = Depends(get_session)):
+    os_obj = session.get(OrdemServico, os_id)
+    if not os_obj or not os_obj.nfse_id:
+        raise HTTPException(status_code=404, detail="NFS-e não encontrada para esta OS.")
+    nfse = session.get(Nfse, os_obj.nfse_id)
+    if not nfse or not nfse.xml_nfse:
+        raise HTTPException(status_code=400, detail="XML da NFS-e ainda não foi gerado.")
+    return Response(
+        content=nfse.xml_nfse.encode("utf-8"),
+        media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="NFSe_{nfse.numero_nfse}.xml"'},
+    )
+
+@os_router.get("/ordens/{os_id}/danfse-pdf")
+def baixar_danfse_pdf_os(os_id: str, session: Session = Depends(get_session)):
+    os_obj = session.get(OrdemServico, os_id)
+    if not os_obj or not os_obj.nfse_id:
+        raise HTTPException(status_code=404, detail="NFS-e não encontrada para esta OS.")
+    nfse = session.get(Nfse, os_obj.nfse_id)
+    if not nfse:
+        raise HTTPException(status_code=404, detail="Registro de NFS-e não encontrado.")
+    emitente = session.exec(select(Emitente)).first()
+    if not emitente:
+        raise HTTPException(status_code=400, detail="Emitente não configurado.")
+    dest = session.get(Destinatario, os_obj.destinatario_id) if os_obj.destinatario_id else None
+
+    pdf_bytes = gerar_danfse_a4_bytes(nfse, emitente, os_obj, dest)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="DANFSE_{nfse.numero_nfse}.pdf"'},
+    )

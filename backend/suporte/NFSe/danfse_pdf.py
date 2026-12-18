@@ -49,9 +49,9 @@ def gerar_danfse_a4_bytes(
     c.rect(margem, y - 24 * mm, largura - 2 * margem, 24 * mm)
     c.setFont("Helvetica-Bold", 13)
     c.drawString(margem + 4 * mm, y - 7 * mm, "DANFSE — DOCUMENTO AUXILIAR DA NFS-e")
-    c.setFont("Helvetica", 9)
+    c.setFont("Helvetica", 8)
     c.drawString(margem + 4 * mm, y - 12 * mm, f"Município Gerador: {nfse.xmun_prestacao} / {nfse.uf_prestacao} (IBGE {nfse.cmun_prestacao})")
-    c.drawString(margem + 4 * mm, y - 17 * mm, f"Competência: {nfse.competencia}  |  Emissão: {nfse.dhemi}  |  Ambiente: {'PRODUÇÃO' if nfse.tpamb == '1' else 'HOMOLOGAÇÃO'}")
+    c.drawString(margem + 4 * mm, y - 17 * mm, f"Comp.: {nfse.competencia} | Emissão: {nfse.dhemi[:19]} | Amb.: {'PRODUÇÃO' if nfse.tpamb == '1' else 'HOMOLOGAÇÃO'}")
 
     # Quadro Número e Código de Verificação
     x_dir = largura - margem - 58 * mm

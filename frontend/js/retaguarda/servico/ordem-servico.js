@@ -6,6 +6,7 @@ import { abrirCatalogoServicos, catalogoServicosActions } from "./catalogo-servi
 const getApiOS = () => `${window.API_URL || `${window.location.origin}/api/v1`}/retaguarda/os`;
 const getApiProdutos = () => `${window.API_URL || `${window.location.origin}/api/v1`}/retaguarda/produtos`;
 const getApiEmitente = () => `${window.API_URL || `${window.location.origin}/api/v1`}/caixa/retaguarda/emitente`;
+const getApiDestinatarios = () => `${window.API_URL || `${window.location.origin}/api/v1`}/retaguarda/destinatarios`;
 
 function fmtBRL(v) {
   return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -167,9 +168,23 @@ async function abrirFormularioOS(osId = null) {
         </div>
       ` : ""}
 
-      <div style="display:grid; grid-template-columns:2fr 1.2fr 1fr; gap:8px; margin-bottom:8px;">
-        <div><label style="${lbl}">${cfg.lblCliente}</label><input id="os-cliente-nome" value="${dados.cliente_nome || ""}" ${somenteLeitura ? "disabled" : ""} style="${inp} background:#ffff99;" /></div>
-        <div><label style="${lbl}">CPF / CNPJ Tomador</label><input id="os-cliente-doc" value="${dados.cliente_doc || ""}" ${somenteLeitura ? "disabled" : ""} style="${inp}" /></div>
+            <div style="display:grid; grid-template-columns:2fr 1.3fr 1fr; gap:8px; margin-bottom:8px; position:relative;">
+        <div style="position:relative;">
+          <label style="${lbl}">${cfg.lblCliente}</label>
+          <input id="os-cliente-nome" autocomplete="off" value="${dados.cliente_nome || ""}" ${somenteLeitura ? "disabled" : ""} style="${inp} background:#ffff99;" />
+          <div id="os-dropdown-cliente" style="display:none; position:absolute; left:0; right:0; top:48px; z-index:50; background:#0f172a; color:#fff; border:1px solid #38bdf8; max-height:190px; overflow-y:auto;"></div>
+        </div>
+        <div>
+          <label style="${lbl}">CPF / CNPJ Tomador</label>
+          <div style="display:flex; gap:4px;">
+            <input id="os-cliente-doc" autocomplete="off" placeholder="Digite CPF/CNPJ..." value="${dados.cliente_doc || ""}" ${somenteLeitura ? "disabled" : ""} style="${inp}" />
+            ${!somenteLeitura ? `
+              <button type="button" id="btn-os-cadastrar-cliente" onclick="window.retOS.cadastrarClienteRapido()" class="btn-pdv" style="height:28px; padding:0 8px; white-space:nowrap; color:#006600;" title="Cadastrar novo cliente">
+                + Cadastrar
+              </button>
+            ` : ""}
+          </div>
+        </div>
         <div>
           <label style="${lbl}">Situação</label>
           <select id="os-status" ${somenteLeitura ? "disabled" : ""} style="${inp}">
@@ -234,8 +249,11 @@ async function abrirFormularioOS(osId = null) {
               <button type="button" onclick="window.open('${getApiOS()}/ordens/${dados.id}/danfse-pdf', '_blank')" class="btn-pdv" style="height:36px; padding:0 14px; color:#15803d;">📄 DANFSE A4 (PDF)</button>
               <button type="button" onclick="window.open('${getApiOS()}/ordens/${dados.id}/nfse-xml', '_blank')" class="btn-pdv" style="height:36px; padding:0 14px; color:#0369a1;">📥 XML NFS-e</button>
             ` : ""}
-            ${docsFiscais.nfe ? `<button type="button" onclick="window.open('${getApiOS()}/ordens/${dados.id}/danfe-pecas-pdf', '_blank')" class="btn-pdv" style="height:36px; padding:0 14px; color:#1d4ed8;">🧾 DANFE Peças (PDF)</button>` : ""}
-
+            ${docsFiscais.nfe ? (
+              String(docsFiscais.nfe.modelo) === "55"
+                ? `<button type="button" onclick="window.danfeA4 && window.danfeA4.abrir('${docsFiscais.nfe.id}')" class="btn-pdv" style="height:36px; padding:0 14px; color:#1d4ed8;">🧾 DANFE A4 (Mod. 55)</button>`
+                : `<button type="button" onclick="window.open('${getApiOS()}/ordens/${dados.id}/danfe-pecas-pdf', '_blank')" class="btn-pdv" style="height:36px; padding:0 14px; color:#1d4ed8;">🧾 Cupom NFC-e (80mm)</button>`
+            ) : ""}
           `}
         </div>
       </div>
@@ -243,6 +261,7 @@ async function abrirFormularioOS(osId = null) {
   `;
 
   configurarBuscaItensOS();
+  configurarBuscaClienteOS();
   renderizarGradeItensOS(somenteLeitura);
 }
 
@@ -289,6 +308,73 @@ function configurarBuscaItensOS() {
         box.style.display = "none";
       };
     });
+  });
+}
+function configurarBuscaClienteOS() {
+  const inpNome = document.getElementById("os-cliente-nome");
+  const inpDoc = document.getElementById("os-cliente-doc");
+  const box = document.getElementById("os-dropdown-cliente");
+  const btnCad = document.getElementById("btn-os-cadastrar-cliente");
+  if (!inpNome || !inpDoc || !box) return;
+
+  const pesquisar = async (termoRaw) => {
+    const termo = termoRaw.trim();
+    if (termo.length < 2 || termo.toUpperCase() === "CONSUMIDOR FINAL") {
+      box.style.display = "none";
+      return;
+    }
+
+    try {
+      const resp = await fetch(`${getApiDestinatarios()}?q=${encodeURIComponent(termo)}`);
+      const lista = await resp.json();
+      box.style.display = "block";
+
+      if (!lista.length) {
+        if (btnCad) btnCad.style.background = "#fef08a";
+        box.innerHTML = `
+          <div style="padding:8px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px;">
+            <span style="color:#fbbf24;">Cliente não encontrado para "<b>${termo}</b>"</span>
+            <button type="button" onclick="window.retOS.cadastrarClienteRapido()" class="btn-pdv" style="padding:3px 10px; color:#006600;">
+              + Cadastrar Agora
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (btnCad) btnCad.style.background = "";
+      window._cacheClientesOS = lista;
+      box.innerHTML = lista.map((c, idx) => `
+        <div onclick="window.retOS.selecionarClienteOS(${idx})" style="padding:6px 10px; border-bottom:1px solid #1e293b; cursor:pointer; font-size:12px;">
+          <b>${c.xnome}</b> <span style="color:#38bdf8; float:right;">${c.cnpj_cpf}</span>
+        </div>
+      `).join("");
+    } catch (_) {
+      box.style.display = "none";
+    }
+  };
+
+  inpNome.addEventListener("input", () => pesquisar(inpNome.value));
+  inpDoc.addEventListener("input", () => pesquisar(inpDoc.value));
+}
+
+function cadastrarClienteRapidoOS() {
+  document.getElementById("os-dropdown-cliente").style.display = "none";
+  const docDigitado = document.getElementById("os-cliente-doc")?.value.trim();
+  const nomeDigitado = document.getElementById("os-cliente-nome")?.value.trim();
+  const termo = docDigitado || (nomeDigitado !== "CONSUMIDOR FINAL" ? nomeDigitado : "");
+
+  if (!window.crudDestinatario) {
+    return alert("Módulo de Cadastro de Clientes (crud-destinatario.js) não carregado.");
+  }
+
+  window.crudDestinatario.abrir({
+    novoDireto: true,
+    termoInicial: termo,
+    aoSalvar: (clienteCriado) => {
+      document.getElementById("os-cliente-nome").value = clienteCriado.xnome;
+      document.getElementById("os-cliente-doc").value = clienteCriado.cnpj_cpf;
+    },
   });
 }
 
@@ -579,6 +665,14 @@ const apiGlobalOS = {
     const det = await (await fetch(`${getApiOS()}/ordens/${id}`)).json();
     imprimirComprovanteOS80mm(det.os, det.nfe_pecas, det.nfse);
   },
+  selecionarClienteOS: (idx) => {
+    const c = (window._cacheClientesOS || [])[idx];
+    if (!c) return;
+    document.getElementById("os-cliente-nome").value = c.xnome;
+    document.getElementById("os-cliente-doc").value = c.cnpj_cpf;
+    document.getElementById("os-dropdown-cliente").style.display = "none";
+  },
+  cadastrarClienteRapido: cadastrarClienteRapidoOS,
   ...catalogoServicosActions,
 };
 

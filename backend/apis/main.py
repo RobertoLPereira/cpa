@@ -48,7 +48,7 @@ from gerador.gerador_crud_routes import gerador_crud_router
 from gerador.gerar_todos_model import gerador_router
 from backend.apis.retaguarda.servico.ordem_servico_router import os_router
 from backend.apis.emitente_routes import emitente_router
-
+from backend.apis.retaguarda.destinatario.destinatario_routes import router as destinatario_router
 def _loop_worker_contingencia() -> None:
     time.sleep(15)
     while True:
@@ -189,6 +189,7 @@ app.include_router(usuario_router, tags=["1. Operação PDV"])
 app.include_router(emitente_router, prefix="/api/v1/caixa", tags=["1. Operação PDV"])
 app.include_router(caixa_router, tags=["1. Operação PDV"])
 app.include_router(pardigital_router, prefix="/api/v1", tags=["1. Operação PDV"])
+app.include_router(destinatario_router, prefix="/api/v1", tags=["1. Operacao PDV"])
 
 # --- 2. GERENCIAL & SUPRIMENTOS ---
 app.include_router(produtos_router, tags=["2. Gerencial & Suprimentos"])
